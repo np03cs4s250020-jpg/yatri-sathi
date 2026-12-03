@@ -2,10 +2,13 @@ import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import healthRoutes from './routes/health.routes.js';
+import { createAuthRouter } from './routes/auth.routes.js';
 import { notFound, errorHandler } from './middleware/error.middleware.js';
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1); // behind Nginx in production; needed for correct client IPs
+  app.disable('x-powered-by');
 
   app.use(
     cors({
@@ -17,6 +20,7 @@ export function createApp() {
   app.use(cookieParser());
 
   app.use('/api/health', healthRoutes);
+  app.use('/api/auth', createAuthRouter());
 
   app.use(notFound);
   app.use(errorHandler);

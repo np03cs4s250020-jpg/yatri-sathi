@@ -1,0 +1,64 @@
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import { User } from '../src/models/index.js';
+import { startTestDB, stopTestDB, clearTestDB } from './setup-db.js';
+import { authCookie, validTraveller } from './helpers.js';
+
+beforeAll(startTestDB);
+afterEach(clearTestDB);
+afterAll(stopTestDB);
+
+const app = createApp();
+
+describe('POST /api/auth/register (traveller)', () => {
+  it('creates a traveller, stores only a bcrypt hash and logs them in', async () => {
+    const res = await request(app).post('/api/auth/register').send(validTraveller);
+
+    expect(res.status).toBe(201);
+    expect(res.body.user).toMatchObject({
+      name: 'Maya Traveller',
+      email: 'maya@example.com',
+      role: 'traveller',
+      country: 'Australia',
+    });
+    expect(res.body.user.passwordHash).toBeUndefined();
+    expect(res.body.user.password).toBeUndefined();
+
+    const stored = await User.findOne({ email: 'maya@example.com' }).select('+passwordHash');
+    expect(stored.passwordHash).toMatch(/^\$2[aby]\$/);
+    expect(stored.passwordHash).not.toContain('correct-horse-1');
+    expect(await stored.checkPassword('correct-horse-1')).toBe(true);
+
+    const cookie = [].concat(res.headers['set-cookie']).join(';');
+    expect(authCookie(res)).toBeDefined();
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=Lax/i);
+    expect(cookie).toMatch(/Secure/i);
+  });
+
+  it('returns 409 for an email that is already registered and creates no account', async () => {
+    await request(app).post('/api/auth/register').send(validTraveller);
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validTraveller, email: 'MAYA@example.com', name: 'Someone Else' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('An account with this email already exists');
+    expect(await User.countDocuments()).toBe(1);
+  });
+
+  it.each([
+    ['email', { email: 'not-an-email' }, 'Please enter a valid email address'],
+    ['password', { password: 'short' }, 'Password must be at least 8 characters'],
+    ['name', { name: '   ' }, 'Please enter your name'],
+    ['country', { country: '' }, 'Please enter your country'],
+  ])('returns 400 with a message for the %s field', async (field, override, message) => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validTraveller, ...override });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe(message);
+    expect(res.body.fields[field]).toBe(message);
+    expect(await User.countDocuments()).toBe(0);
+  });
+});
