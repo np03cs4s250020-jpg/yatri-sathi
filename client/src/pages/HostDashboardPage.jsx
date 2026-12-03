@@ -41,7 +41,7 @@ export default function HostDashboardPage() {
         </div>
         <p className="mt-2 text-muted">{status.text}</p>
         {user?.verificationStatus !== 'approved' && user?.verificationStatus !== 'pending' && (
-          <Button variant="secondary" className="mt-4" disabled title="Coming in Sprint 2">
+          <Button variant="secondary" className="mt-4" disabled title="Coming soon">
             Get verified (coming soon)
           </Button>
         )}
