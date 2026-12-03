@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import User from '../models/User.js';
-import { setAuthCookie } from '../services/token.service.js';
+import { clearAuthCookie, setAuthCookie } from '../services/token.service.js';
 
 export function publicUser(user) {
   const { _id, name, email, role, country, avatarUrl, languages, bio, verification, createdAt } =
@@ -69,4 +69,10 @@ export async function login(req, res, next) {
 
 export function me(req, res) {
   res.json({ user: publicUser(req.user) });
+}
+
+export function logout(req, res) {
+  clearAuthCookie(res);
+  res.set('Cache-Control', 'no-store');
+  res.status(204).end();
 }

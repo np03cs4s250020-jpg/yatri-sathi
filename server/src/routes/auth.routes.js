@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { login, me, register } from '../controllers/auth.controller.js';
+import { login, logout, me, register } from '../controllers/auth.controller.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
 import { loginRules, registerRules } from '../validators/auth.validators.js';
@@ -29,6 +29,7 @@ export function createAuthRouter() {
 
   router.post('/register', signupLimiter, registerRules, validate, register);
   router.post('/login', loginLimiter, loginRules, validate, login);
+  router.post('/logout', logout);
   router.get('/me', requireAuth, me);
 
   return router;

@@ -40,9 +40,20 @@ export default function AuthProvider({ children }) {
     [signedIn],
   );
 
+  const logout = useCallback(async () => {
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // The cookie expires on its own; still sign out on this device below.
+    } finally {
+      // Sign out locally even if the request fails, so a shared device is never left signed in.
+      signedIn(null);
+    }
+  }, [signedIn]);
+
   const value = useMemo(
-    () => ({ user, loading, register, login }),
-    [user, loading, register, login],
+    () => ({ user, loading, register, login, logout }),
+    [user, loading, register, login, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
