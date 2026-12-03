@@ -3,7 +3,7 @@ import { useAuth } from '../../auth/useAuth.js';
 import { roleHome } from '../../auth/roles.js';
 
 export default function Layout() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
 
   return (
     <div className="min-h-screen">
@@ -13,7 +13,7 @@ export default function Layout() {
             Yatri Sathi
           </Link>
           <nav aria-label="Account" className="flex items-center gap-2">
-            {user ? (
+            {loading ? null : user ? (
               <Link
                 to={roleHome(user.role)}
                 className="inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-ink hover:bg-ink/5"

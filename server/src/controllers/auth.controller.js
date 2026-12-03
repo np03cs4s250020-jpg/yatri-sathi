@@ -66,3 +66,7 @@ export async function login(req, res, next) {
     return next(err);
   }
 }
+
+export function me(req, res) {
+  res.json({ user: publicUser(req.user) });
+}
