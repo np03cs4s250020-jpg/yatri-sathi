@@ -129,13 +129,28 @@ Open http://localhost:5173. The home page shows **API: connected** when the fron
 
 **Server** (`server/`)
 
-| Command          | What it does                                                 |
-| ---------------- | ------------------------------------------------------------ |
-| `npm run dev`    | Start the API with nodemon (restarts on changes)             |
-| `npm start`      | Start the API                                                |
-| `npm test`       | Run unit and API tests (Jest + Supertest, in-memory MongoDB) |
-| `npm run lint`   | Run ESLint                                                   |
-| `npm run format` | Format code with Prettier                                    |
+| Command              | What it does                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `npm run dev`        | Start the API with nodemon (restarts on changes)                                                           |
+| `npm start`          | Start the API                                                                                              |
+| `npm test`           | Run unit and API tests (Jest + Supertest, in-memory MongoDB)                                               |
+| `npm run lint`       | Run ESLint                                                                                                 |
+| `npm run format`     | Format code with Prettier                                                                                  |
+| `npm run seed:admin` | Create the admin account from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env` (run again to reset its password) |
+
+## Accounts and roles
+
+Visitors can sign up as a **traveller**, **cultural host** or **trekking guide**. The **admin** account is created only with `npm run seed:admin`, never through sign-up.
+
+| Endpoint                  | Who       | What it does                               |
+| ------------------------- | --------- | ------------------------------------------ |
+| `POST /api/auth/register` | Anyone    | Create an account and sign in              |
+| `POST /api/auth/login`    | Anyone    | Sign in (failed attempts are rate-limited) |
+| `POST /api/auth/logout`   | Anyone    | Sign out                                   |
+| `GET /api/auth/me`        | Signed in | The current user                           |
+| `GET /api/admin/summary`  | Admin     | User counts and verification queue         |
+
+The session is a JWT in an HTTP-only, Secure, SameSite cookie. Protected endpoints use the `requireAuth` and `requireRole(...)` middleware in `server/src/middleware/auth.middleware.js`.
 
 ## Design system
 
