@@ -11,7 +11,13 @@ export default function AuthProvider({ children }) {
     return res.data.user;
   }, []);
 
-  const value = useMemo(() => ({ user, register }), [user, register]);
+  const login = useCallback(async (email, password) => {
+    const res = await api.post('/auth/login', { email, password });
+    setUser(res.data.user);
+    return res.data.user;
+  }, []);
+
+  const value = useMemo(() => ({ user, register, login }), [user, register, login]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { register } from '../controllers/auth.controller.js';
+import { login, register } from '../controllers/auth.controller.js';
 import { validate } from '../middleware/validate.middleware.js';
-import { registerRules } from '../validators/auth.validators.js';
+import { loginRules, registerRules } from '../validators/auth.validators.js';
 
 // A new router (and new rate-limit counters) per app instance keeps tests independent.
 export function createAuthRouter() {
@@ -16,7 +16,18 @@ export function createAuthRouter() {
     message: { error: 'Too many sign-up attempts. Please try again later.' },
   });
 
+  // Failed logins only: 10 per 15 minutes per IP address, to slow down password guessing.
+  const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: Number(process.env.LOGIN_RATE_LIMIT) || 10,
+    skipSuccessfulRequests: true,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Too many login attempts. Please wait 15 minutes and try again.' },
+  });
+
   router.post('/register', signupLimiter, registerRules, validate, register);
+  router.post('/login', loginLimiter, loginRules, validate, login);
 
   return router;
 }

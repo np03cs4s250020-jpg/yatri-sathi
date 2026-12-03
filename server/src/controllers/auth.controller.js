@@ -1,3 +1,4 @@
+import bcrypt from 'bcrypt';
 import User from '../models/User.js';
 import { setAuthCookie } from '../services/token.service.js';
 
@@ -36,6 +37,32 @@ export async function register(req, res, next) {
     if (err.code === 11000) {
       return res.status(409).json({ error: 'An account with this email already exists' });
     }
+    return next(err);
+  }
+}
+
+const INVALID_LOGIN = 'Invalid email or password';
+// Compared against when the email is unknown, so both cases take the same time.
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 4);
+
+export async function login(req, res, next) {
+  try {
+    const { email, password } = req.body;
+    const user = await User.findOne({ email }).select('+passwordHash');
+    const ok = user
+      ? await user.checkPassword(password)
+      : await bcrypt.compare(password, DUMMY_HASH);
+    if (!user || !ok) {
+      return res.status(401).json({ error: INVALID_LOGIN });
+    }
+    if (user.isSuspended) {
+      return res
+        .status(403)
+        .json({ error: 'Your account has been suspended. Please contact support.' });
+    }
+    setAuthCookie(res, user);
+    return res.json({ user: publicUser(user) });
+  } catch (err) {
     return next(err);
   }
 }
