@@ -3,7 +3,7 @@ import http from 'node:http';
 import { createApp } from './app.js';
 import { connectDB } from './config/db.js';
 
-const PORT = Number(process.env.PORT) || 5000;
+const PORT = Number(process.env.PORT) || 5050;
 
 async function start() {
   await connectDB(process.env.MONGODB_URI);

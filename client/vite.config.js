@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     // Forward API calls to the Express server during development.
     proxy: {
-      '/api': 'http://localhost:5000',
+      '/api': 'http://localhost:5050',
     },
   },
   test: {

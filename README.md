@@ -103,7 +103,7 @@ Start the backend and the frontend in two terminals:
 ```bash
 # Terminal 1
 cd server
-npm run dev        # http://localhost:5000
+npm run dev        # http://localhost:5050
 ```
 
 ```bash
@@ -112,7 +112,7 @@ cd client
 npm run dev        # http://localhost:5173
 ```
 
-Open http://localhost:5173. The home page shows **API: connected** when the frontend can reach `GET /api/health` (Vite forwards `/api` requests to port 5000).
+Open http://localhost:5173. The home page shows **API: connected** when the frontend can reach `GET /api/health` (Vite forwards `/api` requests to port 5050).
 
 ### Scripts
 
