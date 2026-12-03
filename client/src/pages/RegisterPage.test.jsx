@@ -3,12 +3,14 @@ import userEvent from '@testing-library/user-event';
 import api from '../lib/api.js';
 import { renderWithAuth } from '../test/renderWithAuth.jsx';
 import RegisterPage from './RegisterPage.jsx';
+import HostDashboardPage from './HostDashboardPage.jsx';
 
 vi.mock('../lib/api.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
 const routes = [
   { path: '/register', element: <RegisterPage /> },
   { path: '/account', element: <p>Traveller home</p> },
+  { path: '/host', element: <HostDashboardPage /> },
 ];
 
 async function fillForm(user, overrides = {}) {
@@ -75,4 +77,27 @@ describe('RegisterPage', () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.getByLabelText(/Email/)).toHaveAttribute('aria-invalid', 'true');
   });
+
+  it.each([
+    ['Cultural host', 'host'],
+    ['Trekking guide', 'guide'],
+  ])(
+    'signs up as a %s and lands on the dashboard with a prompt to get verified',
+    async (label, role) => {
+      const user = userEvent.setup();
+      api.post.mockResolvedValueOnce({
+        data: { user: { id: '2', name: 'Asha', role, verificationStatus: 'none' } },
+      });
+      renderWithAuth(routes, { at: '/register' });
+
+      await user.click(screen.getByRole('radio', { name: new RegExp(label) }));
+      await fillForm(user);
+      await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+      expect(api.post).toHaveBeenCalledWith('/auth/register', expect.objectContaining({ role }));
+      expect(await screen.findByRole('heading', { name: 'Verification' })).toBeInTheDocument();
+      expect(screen.getByText('Not verified')).toBeInTheDocument();
+      expect(screen.getByText(/Get verified so travellers can book with you/)).toBeInTheDocument();
+    },
+  );
 });
