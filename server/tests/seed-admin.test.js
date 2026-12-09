@@ -12,7 +12,7 @@ afterAll(stopTestDB);
 const creds = { email: 'Admin@YatriSathi.test', password: 'a-very-long-password' };
 
 describe('seedAdmin', () => {
-  it('creates exactly one admin from the given credentials, who can log in', async () => {
+  it('creates exactly one admin, who signs in with a password and an emailed code', async () => {
     const { created } = await seedAdmin(creds);
     expect(created).toBe(true);
     expect(await User.countDocuments({ role: 'admin' })).toBe(1);
@@ -21,7 +21,7 @@ describe('seedAdmin', () => {
       .post('/api/auth/login')
       .send({ email: 'admin@yatrisathi.test', password: creds.password });
     expect(res.status).toBe(200);
-    expect(res.body.user.role).toBe('admin');
+    expect(res.body.twoStep).toMatchObject({ purpose: 'login', method: 'email' });
   });
 
   it('running it again updates the same admin instead of adding another', async () => {

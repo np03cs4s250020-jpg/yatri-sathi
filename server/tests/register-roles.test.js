@@ -2,7 +2,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { User } from '../src/models/index.js';
 import { startTestDB, stopTestDB, clearTestDB } from './setup-db.js';
-import { validTraveller } from './helpers.js';
+import { signUp, validTraveller } from './helpers.js';
 
 beforeAll(startTestDB);
 afterEach(clearTestDB);
@@ -14,18 +14,18 @@ describe('POST /api/auth/register with a role', () => {
   it.each(['host', 'guide'])(
     'creates a %s account with verification status "none"',
     async (role) => {
-      const res = await request(app)
-        .post('/api/auth/register')
-        .send({ ...validTraveller, email: `${role}@example.com`, role });
-      expect(res.status).toBe(201);
+      const res = await signUp(app, { ...validTraveller, email: `${role}@example.com`, role });
+      expect(res.status).toBe(200);
       expect(res.body.user.role).toBe(role);
+      expect(res.body.user.twoStep).toEqual({ enabled: false, method: null, required: true });
       expect(res.body.user.verificationStatus).toBe('none');
     },
   );
 
   it('defaults to traveller when no role is sent', async () => {
-    const res = await request(app).post('/api/auth/register').send(validTraveller);
+    const res = await signUp(app);
     expect(res.body.user.role).toBe('traveller');
+    expect(res.body.user.twoStep.required).toBe(false);
   });
 
   it.each(['admin', 'ADMIN', 'superuser'])(

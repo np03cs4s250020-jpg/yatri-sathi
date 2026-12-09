@@ -16,6 +16,7 @@ erDiagram
     USER ||--o{ DISPUTE : opens
     USER ||--o{ PAYOUT : "receives (host)"
     USER ||--o{ REPORT : files
+    USER ||--o{ AUTH_CHALLENGE : "signs in with"
     LISTING ||--o{ SLOT : has
     LISTING ||--o{ BOOKING : "is booked in"
     LISTING ||--o{ REVIEW : receives
@@ -41,6 +42,19 @@ erDiagram
         string[] languages
         object verification "status, licenceNo, licenceExpiry, idDocKey (private), licenceDocKey (private), reviewedBy, reviewedAt"
         boolean isSuspended
+        boolean emailVerified
+        object twoStep "enabled, method (email|totp), totpSecret (private, encrypted), backupCodes (private, hashed), trustVersion"
+    }
+    AUTH_CHALLENGE {
+        ObjectId _id PK
+        ObjectId user FK
+        string purpose "signup | login | setup"
+        string method "email | totp"
+        string codeHash "private, HMAC of the emailed code"
+        date codeExpiresAt
+        number attempts
+        date lockedUntil
+        date expiresAt "TTL: removed after 30 minutes"
     }
     LISTING {
         ObjectId _id PK
@@ -173,6 +187,9 @@ All collections also have `createdAt` and `updatedAt` timestamps.
 | `User.passwordHash`               | Never returned by any endpoint                                             | `select: false` + removed in `toJSON`                                      |
 | `User.verification.idDocKey`      | Never returned; only an admin can request a short-lived signed S3 URL      | `select: false` + removed in `toJSON`                                      |
 | `User.verification.licenceDocKey` | Same as `idDocKey`                                                         | `select: false` + removed in `toJSON`                                      |
+| `User.twoStep.totpSecret`         | Never returned; encrypted with AES-256-GCM                                 | `select: false` + removed in `toJSON`                                      |
+| `User.twoStep.backupCodes`        | Never returned; only HMAC hashes are stored                                | `select: false` + removed in `toJSON`                                      |
+| `AuthChallenge.codeHash`          | Never returned; the emailed code is only stored as an HMAC hash            | Not part of any response; documents expire after 30 minutes (TTL index)    |
 | `Listing.location.directions`     | Only shown to a traveller with a paid booking (`paid_held` or later)       | `select: false` + removed in `toJSON`; the booking controller adds it back |
 | `Listing.location.point`          | Public endpoints return the approximate area only; exact pin after payment | Rounded/omitted in the public listing controller                           |
 | `Booking.amount`                  | Never accepted from the client                                             | Computed on the server from slot price × guests                            |
@@ -183,27 +200,28 @@ document is sent as JSON. Tests in `server/tests/models.test.js` check this.
 
 ## Indexes
 
-| Collection   | Index                                              | Used for                                |
-| ------------ | -------------------------------------------------- | --------------------------------------- |
-| User         | `email` (unique)                                   | Login, duplicate-email check            |
-| User         | `role` + `verification.status`                     | Admin verification queue                |
-| Listing      | text: `title`, `description`, `category`           | Keyword search                          |
-| Listing      | `location.point` (2dsphere)                        | Map pins / nearby search                |
-| Listing      | `status` + `type` + `category`                     | Search filters                          |
-| Listing      | `owner`, `festivals`                               | Host dashboard, festival pages          |
-| Slot         | `listing` + `start`                                | Availability calendar, date filter      |
-| Booking      | `traveller` + `createdAt`                          | Booking history                         |
-| Booking      | `listing` + `status`, `slot`                       | Host bookings, capacity checks          |
-| Booking      | `esewa.transactionUuid` (unique, sparse)           | Stops the same payment being used twice |
-| Festival     | `start` + `end`, `region`                          | Festival calendar, matching             |
-| Review       | `booking` (unique)                                 | One review per completed booking        |
-| Review       | `listing` + `createdAt`                            | Listing page reviews                    |
-| Memory       | `author` + `createdAt`, `visibility` + `createdAt` | My Memories, public feed                |
-| Conversation | `participants` + `lastMessageAt`                   | Inbox                                   |
-| Message      | `conversation` + `createdAt`                       | Chat history                            |
-| Dispute      | `status` + `createdAt`, `booking`                  | Admin dispute queue                     |
-| Payout       | `host` + `paidOn`, `bookings`                      | Earnings page, "already paid out" check |
-| Report       | `status` + `createdAt`, `targetType` + `target`    | Moderation queue                        |
+| Collection    | Index                                              | Used for                                    |
+| ------------- | -------------------------------------------------- | ------------------------------------------- |
+| User          | `email` (unique)                                   | Login, duplicate-email check                |
+| User          | `role` + `verification.status`                     | Admin verification queue                    |
+| AuthChallenge | `user`; `expiresAt` (TTL)                          | Pending sign-in codes, removed after 30 min |
+| Listing       | text: `title`, `description`, `category`           | Keyword search                              |
+| Listing       | `location.point` (2dsphere)                        | Map pins / nearby search                    |
+| Listing       | `status` + `type` + `category`                     | Search filters                              |
+| Listing       | `owner`, `festivals`                               | Host dashboard, festival pages              |
+| Slot          | `listing` + `start`                                | Availability calendar, date filter          |
+| Booking       | `traveller` + `createdAt`                          | Booking history                             |
+| Booking       | `listing` + `status`, `slot`                       | Host bookings, capacity checks              |
+| Booking       | `esewa.transactionUuid` (unique, sparse)           | Stops the same payment being used twice     |
+| Festival      | `start` + `end`, `region`                          | Festival calendar, matching                 |
+| Review        | `booking` (unique)                                 | One review per completed booking            |
+| Review        | `listing` + `createdAt`                            | Listing page reviews                        |
+| Memory        | `author` + `createdAt`, `visibility` + `createdAt` | My Memories, public feed                    |
+| Conversation  | `participants` + `lastMessageAt`                   | Inbox                                       |
+| Message       | `conversation` + `createdAt`                       | Chat history                                |
+| Dispute       | `status` + `createdAt`, `booking`                  | Admin dispute queue                         |
+| Payout        | `host` + `paidOn`, `bookings`                      | Earnings page, "already paid out" check     |
+| Report        | `status` + `createdAt`, `targetType` + `target`    | Moderation queue                            |
 
 ## Key rules from the model
 

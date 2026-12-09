@@ -2,7 +2,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { User } from '../src/models/index.js';
 import { startTestDB, stopTestDB, clearTestDB } from './setup-db.js';
-import { authCookie, validTraveller } from './helpers.js';
+import { authCookie, challengeCookie, lastCode, validTraveller } from './helpers.js';
 
 beforeAll(startTestDB);
 afterEach(clearTestDB);
@@ -11,15 +11,29 @@ afterAll(stopTestDB);
 const app = createApp();
 
 describe('POST /api/auth/register (traveller)', () => {
-  it('creates a traveller, stores only a bcrypt hash and logs them in', async () => {
-    const res = await request(app).post('/api/auth/register').send(validTraveller);
+  it('creates a traveller, stores only a bcrypt hash and asks for the emailed code', async () => {
+    const reg = await request(app).post('/api/auth/register').send(validTraveller);
 
-    expect(res.status).toBe(201);
+    expect(reg.status).toBe(201);
+    expect(reg.body.twoStep).toMatchObject({
+      purpose: 'signup',
+      method: 'email',
+      email: 'm••••@example.com',
+    });
+    expect(authCookie(reg)).toBeUndefined(); // not signed in until the code is entered
+    expect(lastCode('maya@example.com')).toMatch(/^\d{6}$/);
+
+    const res = await request(app)
+      .post('/api/auth/two-step/verify')
+      .set('Cookie', challengeCookie(reg))
+      .send({ code: lastCode('maya@example.com') });
+    expect(res.status).toBe(200);
     expect(res.body.user).toMatchObject({
       name: 'Maya Traveller',
       email: 'maya@example.com',
       role: 'traveller',
       country: 'Australia',
+      emailVerified: true,
     });
     expect(res.body.user.passwordHash).toBeUndefined();
     expect(res.body.user.password).toBeUndefined();

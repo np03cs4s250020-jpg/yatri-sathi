@@ -1,6 +1,13 @@
 import bcrypt from 'bcrypt';
 import User from '../models/User.js';
-import { clearAuthCookie, setAuthCookie } from '../services/token.service.js';
+import {
+  clearAuthCookie,
+  clearChallengeCookie,
+  isTrustedDevice,
+  setAuthCookie,
+  setChallengeCookie,
+} from '../services/token.service.js';
+import { challengeInfo, needsSecondStep, startChallenge } from '../services/twoStep.service.js';
 
 export function publicUser(user) {
   const { _id, name, email, role, country, avatarUrl, languages, bio, verification, createdAt } =
@@ -15,6 +22,12 @@ export function publicUser(user) {
     languages,
     bio,
     verificationStatus: verification?.status ?? 'none',
+    emailVerified: Boolean(user.emailVerified),
+    twoStep: {
+      enabled: Boolean(user.twoStep?.enabled),
+      method: user.twoStep?.enabled ? user.twoStep.method : null,
+      required: user.twoStepRequired(),
+    },
     createdAt,
   };
 }
@@ -31,8 +44,10 @@ export async function register(req, res, next) {
     const user = new User({ name, email, country, role });
     user.password = password;
     await user.save();
-    setAuthCookie(res, user);
-    return res.status(201).json({ user: publicUser(user) });
+    // No session yet: the account is finished once the emailed code is entered.
+    const challenge = await startChallenge(user, 'signup');
+    setChallengeCookie(res, challenge);
+    return res.status(201).json({ twoStep: challengeInfo(challenge, user) });
   } catch (err) {
     if (err.code === 11000) {
       return res.status(409).json({ error: 'An account with this email already exists' });
@@ -60,6 +75,13 @@ export async function login(req, res, next) {
         .status(403)
         .json({ error: 'Your account has been suspended. Please contact support.' });
     }
+    if (needsSecondStep(user) && !(user.emailVerified && isTrustedDevice(req, user))) {
+      // Password is right; the session cookie is only set after the second step.
+      const challenge = await startChallenge(user, 'login');
+      setChallengeCookie(res, challenge);
+      return res.json({ twoStep: challengeInfo(challenge, user) });
+    }
+    clearChallengeCookie(res);
     setAuthCookie(res, user);
     return res.json({ user: publicUser(user) });
   } catch (err) {
@@ -73,6 +95,7 @@ export function me(req, res) {
 
 export function logout(req, res) {
   clearAuthCookie(res);
+  clearChallengeCookie(res);
   res.set('Cache-Control', 'no-store');
   res.status(204).end();
 }

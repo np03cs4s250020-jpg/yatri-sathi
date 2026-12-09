@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { startTestDB, stopTestDB, clearTestDB } from './setup-db.js';
-import { authCookie, validTraveller } from './helpers.js';
+import { authCookie, signUp } from './helpers.js';
 
 beforeAll(startTestDB);
 afterEach(clearTestDB);
@@ -11,7 +11,7 @@ const app = createApp();
 
 describe('POST /api/auth/logout', () => {
   it('clears the auth cookie', async () => {
-    const signup = await request(app).post('/api/auth/register').send(validTraveller);
+    const signup = await signUp(app);
     const res = await request(app).post('/api/auth/logout').set('Cookie', authCookie(signup));
 
     expect(res.status).toBe(204);

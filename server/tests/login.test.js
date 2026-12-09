@@ -19,13 +19,14 @@ describe('POST /api/auth/login', () => {
   const app = createApp();
 
   it('logs in with valid details and sets a secure HTTP-only cookie holding a JWT', async () => {
-    const saved = await createUser({ role: 'host' });
+    // A traveller with a confirmed email and two-step off signs in with the password alone.
+    const saved = await createUser({ emailVerified: true });
     const res = await request(app)
       .post('/api/auth/login')
       .send({ email: 'MAYA@example.com', password: validTraveller.password });
 
     expect(res.status).toBe(200);
-    expect(res.body.user).toMatchObject({ email: 'maya@example.com', role: 'host' });
+    expect(res.body.user).toMatchObject({ email: 'maya@example.com', role: 'traveller' });
 
     const setCookie = [].concat(res.headers['set-cookie']).join(';');
     expect(setCookie).toMatch(/HttpOnly/i);
@@ -33,7 +34,7 @@ describe('POST /api/auth/login', () => {
     expect(setCookie).toMatch(/SameSite=Lax/i);
 
     const payload = verifyToken(authCookie(res).split('=')[1]);
-    expect(payload).toMatchObject({ sub: saved.id, role: 'host' });
+    expect(payload).toMatchObject({ sub: saved.id, role: 'traveller', typ: 'session' });
   });
 
   it('gives the same 401 message for a wrong password and an unknown email', async () => {
