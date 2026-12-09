@@ -4,6 +4,9 @@ import { hidePrivateFields } from './plugins.js';
 
 export const ROLES = ['traveller', 'host', 'guide', 'admin'];
 export const PUBLIC_ROLES = ['traveller', 'host', 'guide']; // roles anyone can sign up as
+// These accounts handle payouts, private addresses or moderation, so two-step sign-in is required.
+export const TWO_STEP_REQUIRED_ROLES = ['host', 'guide', 'admin'];
+export const TWO_STEP_METHODS = ['email', 'totp'];
 
 const BCRYPT_ROUNDS = process.env.NODE_ENV === 'test' ? 4 : 12;
 export const VERIFICATION_STATUSES = ['none', 'pending', 'approved', 'rejected'];
@@ -22,11 +25,26 @@ const verificationSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const twoStepSchema = new mongoose.Schema(
+  {
+    enabled: { type: Boolean, default: false },
+    method: { type: String, enum: TWO_STEP_METHODS },
+    totpSecret: { type: String, select: false }, // encrypted (AES-256-GCM)
+    pendingTotpSecret: { type: String, select: false }, // encrypted, until the first code is confirmed
+    lastTotpStep: { type: Number, select: false }, // stops the same app code being used twice
+    backupCodes: { type: [String], select: false }, // HMAC hashes; each is removed once used
+    // Bumped when two-step changes, so every "trusted device" cookie stops working.
+    trustVersion: { type: Number, default: 0 },
+  },
+  { _id: false },
+);
+
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 80 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
+    emailVerified: { type: Boolean, default: false },
     role: { type: String, enum: ROLES, default: 'traveller' },
     country: { type: String, trim: true },
     bio: { type: String, maxlength: 1000 },
@@ -34,6 +52,7 @@ const userSchema = new mongoose.Schema(
     languages: [{ type: String, trim: true }],
     verification: { type: verificationSchema, default: () => ({}) },
     isSuspended: { type: Boolean, default: false },
+    twoStep: { type: twoStepSchema, default: () => ({}) },
   },
   { timestamps: true },
 );
@@ -56,8 +75,21 @@ userSchema.methods.checkPassword = function checkPassword(plain) {
   return bcrypt.compare(plain, this.passwordHash);
 };
 
+/** True when this account must use two-step sign-in (or has turned it on). */
+userSchema.methods.twoStepRequired = function twoStepRequired() {
+  return TWO_STEP_REQUIRED_ROLES.includes(this.role);
+};
+
 hidePrivateFields(userSchema, {
-  paths: ['passwordHash', 'verification.idDocKey', 'verification.licenceDocKey'],
+  paths: [
+    'passwordHash',
+    'verification.idDocKey',
+    'verification.licenceDocKey',
+    'twoStep.totpSecret',
+    'twoStep.pendingTotpSecret',
+    'twoStep.lastTotpStep',
+    'twoStep.backupCodes',
+  ],
 });
 
 export default mongoose.model('User', userSchema);

@@ -36,3 +36,32 @@ export const loginRules = [
     .notEmpty()
     .withMessage('Please enter your password'),
 ];
+
+export const verifyCodeRules = [
+  body('code')
+    .isString()
+    .withMessage('Enter the code')
+    .trim()
+    .notEmpty()
+    .withMessage('Enter the code')
+    .isLength({ max: 20 })
+    .withMessage('That code is too long'),
+  body('method')
+    .optional()
+    .isIn(['email', 'totp', 'backup'])
+    .withMessage('Choose email, authenticator app or backup code'),
+  body('trustDevice').optional().isBoolean().withMessage('trustDevice must be true or false'),
+];
+
+export const setupRules = [
+  body('method').isIn(['email', 'totp']).withMessage('Choose email or authenticator app'),
+];
+
+export const confirmSetupRules = [
+  ...setupRules,
+  body('code').isString().trim().notEmpty().withMessage('Enter the 6-digit code'),
+];
+
+export const passwordRules = [
+  body('password').isString().notEmpty().withMessage('Enter your password'),
+];

@@ -3,7 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { User } from '../src/models/index.js';
 import { startTestDB, stopTestDB, clearTestDB } from './setup-db.js';
-import { authCookie, validTraveller } from './helpers.js';
+import { authCookie, signUp, validTraveller } from './helpers.js';
 
 beforeAll(startTestDB);
 afterEach(clearTestDB);
@@ -13,7 +13,7 @@ const app = createApp();
 
 describe('GET /api/auth/me', () => {
   it('returns the logged-in user from the cookie and is never cached', async () => {
-    const signup = await request(app).post('/api/auth/register').send(validTraveller);
+    const signup = await signUp(app);
     const res = await request(app).get('/api/auth/me').set('Cookie', authCookie(signup));
 
     expect(res.status).toBe(200);
@@ -46,7 +46,7 @@ describe('GET /api/auth/me', () => {
   });
 
   it('returns 403 once the account is suspended', async () => {
-    const signup = await request(app).post('/api/auth/register').send(validTraveller);
+    const signup = await signUp(app);
     await User.updateOne({ email: validTraveller.email }, { isSuspended: true });
     const res = await request(app).get('/api/auth/me').set('Cookie', authCookie(signup));
     expect(res.status).toBe(403);

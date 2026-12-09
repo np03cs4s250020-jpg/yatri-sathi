@@ -37,12 +37,20 @@ export async function requireAuth(req, res, next) {
 /**
  * Allows only the listed roles. Use after requireAuth:
  *   router.get('/summary', requireAuth, requireRole('admin'), handler)
+ * Hosts, guides and admins must also have two-step sign-in turned on; until then they get
+ * 403 with code TWO_STEP_SETUP_REQUIRED and the app sends them to the setup page.
  */
 export function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: 'Please log in to continue' });
     if (!roles.includes(req.user.role)) {
       return res.status(403).json({ error: 'You do not have permission to do this' });
+    }
+    if (req.user.twoStepRequired() && !req.user.twoStep?.enabled) {
+      return res.status(403).json({
+        error: 'Please set up two-step sign-in to continue.',
+        code: 'TWO_STEP_SETUP_REQUIRED',
+      });
     }
     return next();
   };

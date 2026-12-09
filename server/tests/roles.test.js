@@ -14,12 +14,14 @@ afterAll(stopTestDB);
 const app = createApp();
 
 /** Creates a user with the given role and returns a Cookie header for them. */
-async function cookieFor(role) {
+async function cookieFor(role, { twoStep = role !== 'traveller' } = {}) {
   const user = new User({
     name: `${role} user`,
     email: `${role}@example.com`,
     country: 'Nepal',
     role,
+    emailVerified: true,
+    twoStep: twoStep ? { enabled: true, method: 'email' } : {},
   });
   user.password = 'correct-horse-1';
   await user.save();
@@ -53,6 +55,22 @@ describe('admin endpoints', () => {
     expect(res.body.users).toEqual({ traveller: 1, host: 1, guide: 0, admin: 1 });
     expect(res.body.pendingVerification).toBe(0);
   });
+});
+
+describe('two-step sign-in for hosts, guides and admins', () => {
+  it.each(['host', 'guide', 'admin'])(
+    'a %s without two-step is sent to set it up (403 TWO_STEP_SETUP_REQUIRED)',
+    async (role) => {
+      const mini = express();
+      mini.use(cookieParser());
+      mini.get('/tools', requireAuth, requireRole(role), (req, res) => res.json({ ok: true }));
+      const res = await request(mini)
+        .get('/tools')
+        .set('Cookie', await cookieFor(role, { twoStep: false }));
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('TWO_STEP_SETUP_REQUIRED');
+    },
+  );
 });
 
 describe('requireRole with several roles', () => {

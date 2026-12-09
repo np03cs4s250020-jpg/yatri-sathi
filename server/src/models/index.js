@@ -10,3 +10,4 @@ export { default as Message } from './Message.js';
 export { default as Dispute } from './Dispute.js';
 export { default as Payout } from './Payout.js';
 export { default as Report } from './Report.js';
+export { default as AuthChallenge } from './AuthChallenge.js';
