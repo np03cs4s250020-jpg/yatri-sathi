@@ -23,18 +23,31 @@ function contrast(a, b) {
 
 // [text, background] pairs the components actually use
 const PAIRS = [
-  ['white', 'crimson'], // primary button
-  ['white', 'crimson-dark'], // primary button hover
-  ['blue', 'white'], // secondary button
-  ['white', 'blue'], // verified badge
-  ['ink', 'marigold'], // festival button
-  ['ink', 'marigold-light'], // festival badge
-  ['ink', 'page'], // body text
-  ['muted', 'page'], // secondary text
-  ['muted', 'white'], // hints in cards
+  ['white', 'laliguras'], // primary button
+  ['white', 'laliguras-dark'], // primary button hover
+  ['white', 'midnight'], // dark button, dark sections
+  ['white', 'midnight-2'], // active side-menu link
+  ['white', 'glacier'], // avatar initials
+  ['midnight', 'marigold'], // festival button, step number
+  ['midnight', 'white'], // body text
+  ['midnight', 'mist'], // text on panels
+  ['midnight', 'marigold-tint'], // Sathi's speech bubble
+  ['slate', 'white'], // secondary text
+  ['slate', 'mist'], // secondary text on panels
+  ['ink-2', 'marigold-tint'], // body text on cream
+  ['marigold-text', 'marigold-tint'], // festival tag
+  ['glacier-text', 'glacier-tint'], // verified tag, two-step icon
+  ['success', 'success-tint'], // success tag and alert
   ['success', 'white'],
+  ['warning-text', 'warning-tint'], // warning tag and alert
   ['warning', 'white'],
+  ['warning', 'mist'],
+  ['error', 'error-tint'], // error tag and alert
   ['error', 'white'],
+  ['marigold', 'midnight'], // labels on dark
+  ['line-strong', 'midnight'], // footer and side-menu links
+  ['on-dark-muted', 'midnight'], // secondary text on dark
+  ['on-dark-muted', 'midnight-2'],
 ];
 
 describe('colour tokens meet WCAG AA contrast', () => {

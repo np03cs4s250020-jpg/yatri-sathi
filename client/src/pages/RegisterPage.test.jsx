@@ -2,16 +2,37 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import api from '../lib/api.js';
 import { renderWithAuth } from '../test/renderWithAuth.jsx';
+import ProtectedRoute from '../auth/ProtectedRoute.jsx';
 import RegisterPage from './RegisterPage.jsx';
+import TwoStepPage from './TwoStepPage.jsx';
 import HostDashboardPage from './HostDashboardPage.jsx';
 
 vi.mock('../lib/api.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
 const routes = [
   { path: '/register', element: <RegisterPage /> },
+  { path: '/verify', element: <TwoStepPage /> },
   { path: '/account', element: <p>Traveller home</p> },
-  { path: '/host', element: <HostDashboardPage /> },
+  { path: '/host/security', element: <p>Turn on two-step</p> },
+  {
+    path: '/host',
+    element: (
+      <ProtectedRoute roles={['host', 'guide']}>
+        <HostDashboardPage />
+      </ProtectedRoute>
+    ),
+  },
 ];
+
+const signupChallenge = {
+  purpose: 'signup',
+  method: 'email',
+  email: 'm••••@example.com',
+  name: 'Maya',
+  codeMinutes: 10,
+  resendInSeconds: 30,
+  canTrustDevice: false,
+};
 
 async function fillForm(user, overrides = {}) {
   const values = {
@@ -27,14 +48,22 @@ async function fillForm(user, overrides = {}) {
   if (values.country) await user.type(screen.getByLabelText(/Country/), values.country);
 }
 
-describe('RegisterPage', () => {
-  beforeEach(() => vi.clearAllMocks());
+async function enterCode(user, code = '519073') {
+  await user.click(await screen.findByLabelText('Digit 1 of 6'));
+  await user.paste(code);
+}
 
-  it('creates a traveller account and goes to the traveller home', async () => {
+describe('RegisterPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.get.mockRejectedValue({ response: { status: 401 } });
+  });
+
+  it('creates a traveller account, confirms the email with a code and goes home', async () => {
     const user = userEvent.setup();
-    api.post.mockResolvedValueOnce({
-      data: { user: { id: '1', name: 'Maya', role: 'traveller' } },
-    });
+    api.post
+      .mockResolvedValueOnce({ data: { twoStep: signupChallenge } })
+      .mockResolvedValueOnce({ data: { user: { id: '1', name: 'Maya', role: 'traveller' } } });
     renderWithAuth(routes, { at: '/register' });
 
     await fillForm(user);
@@ -46,6 +75,19 @@ describe('RegisterPage', () => {
       password: 'correct-horse-1',
       country: 'Australia',
       role: 'traveller',
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'Confirm it’s you, Maya' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 2')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Trust this device/)).not.toBeInTheDocument();
+
+    await enterCode(user);
+    await user.click(screen.getByRole('button', { name: 'Confirm email' }));
+    expect(api.post).toHaveBeenLastCalledWith('/auth/two-step/verify', {
+      code: '519073',
+      method: 'email',
+      trustDevice: false,
     });
     expect(await screen.findByText('Traveller home')).toBeInTheDocument();
   });
@@ -78,26 +120,39 @@ describe('RegisterPage', () => {
     expect(screen.getByLabelText(/Email/)).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('starts on the host option when opened from "Become a host"', () => {
+    renderWithAuth(routes, { at: '/register?role=host' });
+    expect(screen.getByRole('radio', { name: /I want to host/ })).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'Create account and get verified' }),
+    ).toBeInTheDocument();
+  });
+
   it.each([
-    ['Cultural host', 'host'],
-    ['Trekking guide', 'guide'],
-  ])(
-    'signs up as a %s and lands on the dashboard with a prompt to get verified',
-    async (label, role) => {
-      const user = userEvent.setup();
-      api.post.mockResolvedValueOnce({
-        data: { user: { id: '2', name: 'Asha', role, verificationStatus: 'none' } },
-      });
-      renderWithAuth(routes, { at: '/register' });
+    [/I want to host/, 'host'],
+    [/I’m a trekking guide/, 'guide'],
+  ])('a new %s confirms the email, then must turn on two-step', async (label, role) => {
+    const user = userEvent.setup();
+    api.post.mockResolvedValueOnce({ data: { twoStep: signupChallenge } }).mockResolvedValueOnce({
+      data: {
+        user: {
+          id: '2',
+          name: 'Asha',
+          role,
+          verificationStatus: 'none',
+          twoStep: { enabled: false, method: null, required: true },
+        },
+      },
+    });
+    renderWithAuth(routes, { at: '/register' });
 
-      await user.click(screen.getByRole('radio', { name: new RegExp(label) }));
-      await fillForm(user);
-      await user.click(screen.getByRole('button', { name: 'Create account' }));
+    await user.click(screen.getByRole('radio', { name: label }));
+    await fillForm(user);
+    await user.click(screen.getByRole('button', { name: 'Create account and get verified' }));
+    expect(api.post).toHaveBeenCalledWith('/auth/register', expect.objectContaining({ role }));
 
-      expect(api.post).toHaveBeenCalledWith('/auth/register', expect.objectContaining({ role }));
-      expect(await screen.findByRole('heading', { name: 'Verification' })).toBeInTheDocument();
-      expect(screen.getByText('Not verified')).toBeInTheDocument();
-      expect(screen.getByText(/Get verified so travellers can book with you/)).toBeInTheDocument();
-    },
-  );
+    await enterCode(user);
+    await user.click(screen.getByRole('button', { name: 'Confirm email' }));
+    expect(await screen.findByText('Turn on two-step')).toBeInTheDocument();
+  });
 });

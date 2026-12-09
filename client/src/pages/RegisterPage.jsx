@@ -1,22 +1,27 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth.js';
-import { roleHome } from '../auth/roles.js';
 import { formError } from '../lib/errors.js';
-import Button from '../components/ui/Button.jsx';
-import Card from '../components/ui/Card.jsx';
-import Input from '../components/ui/Input.jsx';
-
-const EMPTY = { name: '', email: '', password: '', country: '', role: 'traveller' };
+import AuthLayout from '../components/auth/AuthLayout.jsx';
+import AuthTabs from '../components/auth/AuthTabs.jsx';
+import MethodChoice from '../components/auth/MethodChoice.jsx';
+import { Sathi } from '../components/brand/index.js';
+import { Alert, Button, Icon, Input } from '../components/ui/index.js';
 
 const ROLE_OPTIONS = [
-  { value: 'traveller', label: 'Traveller', hint: 'Find and book local experiences and treks' },
   {
-    value: 'host',
-    label: 'Cultural host',
-    hint: 'Offer cooking classes, homestays, crafts and more',
+    value: 'traveller',
+    label: 'I’m travelling',
+    hint: 'Find festivals, hosts and guides',
+    art: 'hello',
   },
-  { value: 'guide', label: 'Trekking guide', hint: 'Offer guided treks (licence required)' },
+  { value: 'host', label: 'I want to host', hint: 'Share your home, food or craft', art: 'happy' },
+  {
+    value: 'guide',
+    label: 'I’m a trekking guide',
+    hint: 'You’ll need your government licence',
+    art: 'trek',
+  },
 ];
 
 function checkForm(form) {
@@ -32,7 +37,17 @@ function checkForm(form) {
 export default function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState(EMPTY);
+  const [params] = useSearchParams();
+  const startRole = ROLE_OPTIONS.some((r) => r.value === params.get('role'))
+    ? params.get('role')
+    : 'traveller';
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    country: '',
+    role: startRole,
+  });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -48,8 +63,9 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      const user = await register(form);
-      navigate(roleHome(user.role), { replace: true });
+      const { twoStep } = await register(form);
+      // Step 2 of 2: confirm the email with the code we just sent.
+      navigate('/verify', { state: { twoStep } });
     } catch (err) {
       const { message: msg, fields: serverFields } = formError(err);
       setErrors(serverFields);
@@ -60,104 +76,92 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="mx-auto max-w-md px-4 py-10">
-      <Card>
-        <h1 className="text-3xl font-semibold">Create your account</h1>
-        <p className="mt-2 text-muted">
-          Travel with local people, or share your culture and trails.
-        </p>
+    <AuthLayout>
+      <AuthTabs current="up" />
+      <div className="flex flex-col gap-2">
+        <h1 className="m-0 text-[clamp(30px,3vw,44px)] leading-[1.05] font-semibold">
+          Join Yatri Sathi
+        </h1>
+        <p className="m-0 text-[13px] font-semibold text-slate">Step 1 of 2</p>
+      </div>
 
-        {message && (
-          <p role="alert" className="mt-4 rounded-lg bg-error/10 px-3 py-2 text-error">
-            {message}
+      {message && <Alert>{message}</Alert>}
+
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+          <legend className="mb-2 p-0 font-semibold">I’m joining as</legend>
+          {ROLE_OPTIONS.map((opt) => (
+            <MethodChoice
+              key={opt.value}
+              name="role"
+              value={opt.value}
+              checked={form.role === opt.value}
+              onChange={update('role')}
+              title={opt.label}
+              hint={opt.hint}
+              art={<Sathi size={48} expression={opt.art} />}
+            />
+          ))}
+        </fieldset>
+        <Input
+          label="Full name"
+          name="name"
+          autoComplete="name"
+          required
+          value={form.name}
+          onChange={update('name')}
+          error={errors.name}
+        />
+        <Input
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          hint="We’ll send a 6-digit code to confirm it."
+          value={form.email}
+          onChange={update('email')}
+          error={errors.email}
+        />
+        <Input
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          hint="At least 8 characters."
+          required
+          value={form.password}
+          onChange={update('password')}
+          error={errors.password}
+        />
+        <Input
+          label="Country"
+          name="country"
+          autoComplete="country-name"
+          required
+          value={form.country}
+          onChange={update('country')}
+          error={errors.country}
+        />
+        <Button type="submit" size="lg" block disabled={submitting}>
+          {submitting
+            ? 'Creating account…'
+            : form.role === 'traveller'
+              ? 'Create account'
+              : 'Create account and get verified'}
+        </Button>
+        {form.role === 'guide' && (
+          <p className="m-0 flex items-start gap-2 rounded-panel bg-mist px-4 py-3.5 text-[15px]">
+            <span className="mt-0.5 text-glacier">
+              <Icon name="doc" size={18} />
+            </span>
+            <span>
+              Next, we’ll ask for your ID and trekking licence. You can look around while we check
+              them (usually 2 working days).
+            </span>
           </p>
         )}
-
-        <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
-          <fieldset>
-            <legend className="font-medium text-ink">I am joining as</legend>
-            <div className="mt-2 grid gap-2">
-              {ROLE_OPTIONS.map((opt) => (
-                <label
-                  key={opt.value}
-                  className={[
-                    'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2',
-                    'focus-within:ring-2 focus-within:ring-blue',
-                    form.role === opt.value ? 'border-blue bg-blue/5' : 'border-line bg-white',
-                  ].join(' ')}
-                >
-                  <input
-                    type="radio"
-                    name="role"
-                    value={opt.value}
-                    checked={form.role === opt.value}
-                    onChange={update('role')}
-                    className="mt-1 h-4 w-4 accent-blue"
-                  />
-                  <span>
-                    <span className="block font-medium">{opt.label}</span>
-                    <span className="block text-sm text-muted">{opt.hint}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-            {errors.role && (
-              <p className="mt-1 text-sm text-error" role="alert">
-                {errors.role}
-              </p>
-            )}
-          </fieldset>
-          <Input
-            label="Full name"
-            name="name"
-            autoComplete="name"
-            required
-            value={form.name}
-            onChange={update('name')}
-            error={errors.name}
-          />
-          <Input
-            label="Email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={form.email}
-            onChange={update('email')}
-            error={errors.email}
-          />
-          <Input
-            label="Password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            hint="At least 8 characters."
-            required
-            value={form.password}
-            onChange={update('password')}
-            error={errors.password}
-          />
-          <Input
-            label="Country"
-            name="country"
-            autoComplete="country-name"
-            required
-            value={form.country}
-            onChange={update('country')}
-            error={errors.country}
-          />
-          <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-            {submitting ? 'Creating account…' : 'Create account'}
-          </Button>
-        </form>
-
-        <p className="mt-6 text-muted">
-          Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-blue underline">
-            Log in
-          </Link>
-        </p>
-      </Card>
-    </main>
+      </form>
+    </AuthLayout>
   );
 }

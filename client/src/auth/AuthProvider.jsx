@@ -29,14 +29,25 @@ export default function AuthProvider({ children }) {
     return nextUser;
   }, []);
 
+  // Sign-up always continues with an emailed code: returns { twoStep } and signs nobody in yet.
   const register = useCallback(
-    async (details) => signedIn((await api.post('/auth/register', details)).data.user),
+    async (details) => (await api.post('/auth/register', details)).data,
+    [],
+  );
+
+  // Returns { user } when the password is enough, or { twoStep } when a code is needed.
+  const login = useCallback(
+    async (email, password) => {
+      const data = (await api.post('/auth/login', { email, password })).data;
+      if (data.user) signedIn(data.user);
+      return data;
+    },
     [signedIn],
   );
 
-  const login = useCallback(
-    async (email, password) =>
-      signedIn((await api.post('/auth/login', { email, password })).data.user),
+  // The second step: { code, method: email | totp | backup, trustDevice }.
+  const verifyTwoStep = useCallback(
+    async (body) => signedIn((await api.post('/auth/two-step/verify', body)).data.user),
     [signedIn],
   );
 
@@ -52,8 +63,8 @@ export default function AuthProvider({ children }) {
   }, [signedIn]);
 
   const value = useMemo(
-    () => ({ user, loading, register, login, logout }),
-    [user, loading, register, login, logout],
+    () => ({ user, loading, register, login, verifyTwoStep, logout, setUser: signedIn }),
+    [user, loading, register, login, verifyTwoStep, logout, signedIn],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

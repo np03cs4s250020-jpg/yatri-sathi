@@ -22,7 +22,20 @@ const routes = [
 function signedInAs(role) {
   api.get.mockImplementation((url) =>
     url === '/auth/me'
-      ? Promise.resolve({ data: { user: { id: '1', name: 'Test', role } } })
+      ? Promise.resolve({
+          data: {
+            user: {
+              id: '1',
+              name: 'Test',
+              role,
+              twoStep: {
+                enabled: role !== 'traveller',
+                method: 'email',
+                required: role !== 'traveller',
+              },
+            },
+          },
+        })
       : Promise.resolve({
           data: { users: { traveller: 3, host: 2, guide: 1, admin: 1 }, pendingVerification: 2 },
         }),
@@ -51,8 +64,9 @@ describe('role-based pages', () => {
     signedInAs('admin');
     renderWithAuth(routes, { at: '/admin' });
 
-    expect(await screen.findByRole('heading', { name: 'Admin dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument();
     expect(await screen.findByText('Cultural hosts')).toBeInTheDocument();
+    expect(screen.getByText('Everyone').nextSibling).toHaveTextContent('7');
     expect(screen.getByText('2 waiting for review.')).toBeInTheDocument();
   });
 });

@@ -45,12 +45,12 @@ describe('ProtectedRoute and session restore', () => {
     });
     renderWithAuth(routes, { at: '/account/trips' });
 
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
     expect(screen.queryByText(/Private page/)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Email/), 'maya@example.com');
     await user.type(screen.getByLabelText(/Password/), 'correct-horse-1');
-    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByText('Private page for Maya')).toBeInTheDocument();
   });

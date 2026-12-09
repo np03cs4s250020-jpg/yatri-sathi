@@ -48,7 +48,7 @@ describe('Log out', () => {
     await user.click(screen.getByRole('button', { name: 'Log out' }));
 
     expect(api.post).toHaveBeenCalledWith('/auth/logout');
-    expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.queryByText('Private trips')).not.toBeInTheDocument();
 
     await user.click(await screen.findByRole('button', { name: 'Browser back' }));
@@ -63,6 +63,6 @@ describe('Log out', () => {
     renderApp();
 
     await user.click(await screen.findByRole('button', { name: 'Log out' }));
-    expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
   });
 });
