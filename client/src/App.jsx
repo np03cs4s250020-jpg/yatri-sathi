@@ -2,30 +2,46 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import AuthProvider from './auth/AuthProvider.jsx';
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import Layout from './components/layout/Layout.jsx';
+import SideShell from './components/layout/SideShell.jsx';
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import HostDashboardPage from './pages/HostDashboardPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
+import SecurityPage from './pages/SecurityPage.jsx';
 import TravellerHomePage from './pages/TravellerHomePage.jsx';
+import TwoStepPage from './pages/TwoStepPage.jsx';
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
+          {/* Full-screen pages with their own header */}
+          <Route path="/" element={<HomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify" element={<TwoStepPage />} />
+
+          {/* Traveller pages: white header and footer */}
           <Route element={<Layout />}>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
             <Route element={<ProtectedRoute roles={['traveller']} />}>
               <Route path="/account" element={<TravellerHomePage />} />
+              <Route path="/account/security" element={<SecurityPage />} />
             </Route>
-            <Route element={<ProtectedRoute roles={['host', 'guide']} />}>
+          </Route>
+
+          {/* Host, guide and admin pages: dark side menu */}
+          <Route element={<ProtectedRoute roles={['host', 'guide']} />}>
+            <Route element={<SideShell area="host" />}>
               <Route path="/host" element={<HostDashboardPage />} />
+              <Route path="/host/security" element={<SecurityPage inShell />} />
             </Route>
-            <Route element={<ProtectedRoute roles={['admin']} />}>
+          </Route>
+          <Route element={<ProtectedRoute roles={['admin']} />}>
+            <Route element={<SideShell area="admin" />}>
               <Route path="/admin" element={<AdminDashboardPage />} />
+              <Route path="/admin/security" element={<SecurityPage inShell />} />
             </Route>
           </Route>
         </Routes>

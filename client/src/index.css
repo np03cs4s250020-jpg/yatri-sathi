@@ -1,42 +1,165 @@
 @import 'tailwindcss';
 
-/* Yatri Sathi design tokens. Use them as Tailwind classes, e.g. bg-crimson, text-ink, font-display. */
+/*
+ * Yatri Sathi design tokens (design system v2). Use them as Tailwind classes,
+ * e.g. bg-laliguras, text-midnight, bg-mist, font-display.
+ * Tailwind's default palette is switched off so only these colours can be used.
+ */
 @theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+
   /* Brand */
-  --color-crimson: #c8102e; /* primary actions */
-  --color-crimson-dark: #a00d25; /* hover */
-  --color-blue: #1b3a6b; /* trust, verified */
-  --color-blue-dark: #142c52;
-  --color-marigold: #f2a900; /* festivals */
-  --color-marigold-light: #fdf3d6;
+  --color-midnight: #0b1620; /* text, dark sections, the friend */
+  --color-midnight-2: #1c2c38; /* raised surfaces on dark */
+  --color-laliguras: #d81e47; /* the one action per screen */
+  --color-laliguras-dark: #b8173b; /* hover */
+  --color-marigold: #ffb224; /* trail, Sathi, festivals, focus ring */
+  --color-marigold-tint: #fff4de;
+  --color-marigold-text: #7a4a00;
+  --color-glacier: #2c6e8f; /* trust and verification only */
+  --color-glacier-tint: #e4eff4;
+  --color-glacier-text: #1d4f68;
 
   /* Neutrals */
-  --color-page: #faf8f5;
-  --color-ink: #1c1917; /* main text */
-  --color-muted: #57534e; /* secondary text */
-  --color-line: #e7e5e4; /* borders */
+  --color-mist: #f3f5f4; /* panels and cards */
+  --color-line: #e3e8ea; /* dividers, input borders */
+  --color-line-strong: #c9d4dc; /* outlined buttons, chips */
+  --color-slate: #56626c; /* secondary text */
+  --color-ink-2: #2a3a46; /* body text on tints */
+  --color-on-dark-muted: #a9b6c0; /* secondary text on midnight */
 
   /* Feedback */
-  --color-success: #15803d;
-  --color-warning: #b45309;
-  --color-error: #b91c1c;
+  --color-success: #1f7a4d;
+  --color-success-tint: #e3f1e9;
+  --color-warning: #a85a06;
+  --color-warning-text: #7f4505;
+  --color-warning-tint: #fcf0df;
+  --color-error: #c0262d;
+  --color-error-tint: #fbe7e8;
 
   /* Fonts */
-  --font-display: 'Fraunces Variable', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
-  --font-nepali: 'Noto Sans Devanagari', 'Plus Jakarta Sans Variable', sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Geist Variable', 'Helvetica Neue', Arial, sans-serif;
+  --font-nepali: 'Anek Devanagari', 'Geist Variable', sans-serif;
+
+  /* Radii */
+  --radius-card: 28px;
+  --radius-panel: 20px;
+  --radius-field: 16px;
 }
 
 @layer base {
   html {
-    @apply bg-page text-ink font-sans antialiased;
+    @apply bg-white font-sans text-midnight antialiased;
+    font-size: 16px;
+    line-height: 1.55;
   }
   h1,
   h2,
   h3 {
     @apply font-display;
+    letter-spacing: -0.03em;
   }
   :lang(ne) {
     @apply font-nepali;
+  }
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 3px solid var(--color-marigold);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* Speech bubble with Sathi's tail in the bottom-left corner. */
+  .bubble {
+    border-radius: 22px 22px 22px 6px;
+    padding: 12px 18px;
+  }
+  /* Link with the marigold underline used across the design. */
+  .link {
+    font-weight: 600;
+    color: var(--color-midnight);
+    text-decoration: underline;
+    text-decoration-color: var(--color-marigold);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 6px;
+  }
+  /* Perforated "postage stamp" frame for photos. */
+  .stamp {
+    padding: 10px;
+    background: radial-gradient(circle at 7px 7px, transparent 4.5px, #fff 5px) -7px -7px / 14px
+      14px;
+    filter: drop-shadow(0 10px 18px rgb(11 22 32 / 0.14));
+  }
+}
+
+/* Sathi: blinking eyes and the two friends leaning together while idle. */
+@keyframes sathi-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes sathi-lean-t {
+  0%,
+  22% {
+    transform: rotate(0);
+  }
+  34%,
+  76% {
+    transform: rotate(6deg);
+  }
+  88%,
+  100% {
+    transform: rotate(0);
+  }
+}
+@keyframes sathi-lean-f {
+  0%,
+  22% {
+    transform: rotate(0);
+  }
+  34%,
+  76% {
+    transform: rotate(-6deg);
+  }
+  88%,
+  100% {
+    transform: rotate(0);
+  }
+}
+.sathi .eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sathi-blink 4.5s infinite;
+}
+.sathi .ht,
+.sathi .hf {
+  transform-box: view-box;
+}
+.sathi-idle .ht {
+  animation: sathi-lean-t 6s ease-in-out infinite;
+}
+.sathi-idle .hf {
+  animation: sathi-lean-f 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

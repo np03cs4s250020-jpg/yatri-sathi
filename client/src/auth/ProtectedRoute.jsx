@@ -1,12 +1,15 @@
-import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { roleHome } from './roles.js';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Sathi } from '../components/brand/index.js';
+import ButtonLink from '../components/ui/ButtonLink.jsx';
+import { needsTwoStepSetup, roleHome, securityPath } from './roles.js';
 import { useAuth } from './useAuth.js';
 
 /**
  * Wraps private routes. While the session is being checked it shows a loading message;
  * signed-out visitors are sent to /login and brought back afterwards.
  * Pass `roles` to allow only some roles; others see a "no access" message.
- * (The API checks roles too: this only keeps people out of pages they can't use.)
+ * Hosts, guides and admins without two-step sign-in are sent to set it up first.
+ * (The API checks roles and two-step too: this only keeps people out of pages they can't use.)
  */
 export default function ProtectedRoute({ roles, children }) {
   const { user, loading } = useAuth();
@@ -14,7 +17,7 @@ export default function ProtectedRoute({ roles, children }) {
 
   if (loading) {
     return (
-      <p role="status" className="mx-auto max-w-3xl px-4 py-10 text-muted">
+      <p role="status" className="mx-auto max-w-3xl px-5 py-10 text-slate">
         Loading…
       </p>
     );
@@ -32,17 +35,22 @@ export default function ProtectedRoute({ roles, children }) {
 
   if (roles && !roles.includes(user.role)) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-3xl font-semibold">You don&apos;t have access to this page</h1>
-        <p className="mt-2 text-muted">This page is for a different type of account.</p>
-        <Link
-          to={roleHome(user.role)}
-          className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-crimson px-5 font-semibold text-white hover:bg-crimson-dark"
-        >
+      <main className="mx-auto flex max-w-3xl flex-col items-start gap-4 px-5 py-16">
+        <Sathi size={64} expression="concerned" />
+        <h1 className="m-0 text-[clamp(30px,3vw,44px)] leading-tight font-semibold">
+          You don&apos;t have access to this page
+        </h1>
+        <p className="m-0 text-slate">This page is for a different type of account.</p>
+        <ButtonLink to={roleHome(user.role)} variant="dark">
           Go to my home page
-        </Link>
+        </ButtonLink>
       </main>
     );
+  }
+
+  const setupPath = securityPath(user.role);
+  if (needsTwoStepSetup(user) && location.pathname !== setupPath) {
+    return <Navigate to={setupPath} replace state={{ setupRequired: true }} />;
   }
 
   return children ?? <Outlet />;

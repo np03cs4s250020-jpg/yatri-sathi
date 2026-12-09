@@ -1,56 +1,84 @@
 import { useAuth } from '../auth/useAuth.js';
 import { ROLE_LABELS } from '../auth/roles.js';
-import Badge from '../components/ui/Badge.jsx';
-import Button from '../components/ui/Button.jsx';
-import Card from '../components/ui/Card.jsx';
+import { Sathi } from '../components/brand/index.js';
+import { Button, Icon, Tag } from '../components/ui/index.js';
 
-const STATUS_TEXT = {
+const STATUS = {
   none: {
-    badge: <Badge variant="warning">Not verified</Badge>,
+    tag: <Tag tone="warning">Not verified</Tag>,
     text: 'Get verified so travellers can book with you. Upload your ID (and your trekking licence if you are a guide); an admin will review it.',
   },
   pending: {
-    badge: <Badge variant="neutral">Under review</Badge>,
+    tag: <Tag>Under review</Tag>,
     text: 'Thanks! An admin is reviewing your documents. We will let you know when you are verified.',
   },
   approved: {
-    badge: <Badge variant="verified">Verified</Badge>,
+    tag: <Tag tone="verified">Verified</Tag>,
     text: 'You are verified. Travellers see a verified badge on your profile.',
   },
   rejected: {
-    badge: <Badge variant="error">Not approved</Badge>,
+    tag: <Tag tone="error">Not approved</Tag>,
     text: 'Your documents were not approved. Please check the reason and upload them again.',
   },
 };
 
+const today = () =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(
+    new Date(),
+  );
+
 export default function HostDashboardPage() {
   const { user } = useAuth();
-  const status = STATUS_TEXT[user?.verificationStatus] ?? STATUS_TEXT.none;
+  const status = STATUS[user?.verificationStatus] ?? STATUS.none;
+  const firstName = user?.name?.split(' ')[0];
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10">
-      <p className="text-muted">{ROLE_LABELS[user?.role]} dashboard</p>
-      <h1 className="mt-1 text-3xl font-semibold">Namaste, {user?.name}</h1>
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-2">
+        <span className="text-[13px] font-semibold tracking-[0.1em] text-slate uppercase">
+          {ROLE_LABELS[user?.role]} · Namaste, {firstName}
+        </span>
+        <h1 className="m-0 text-[clamp(30px,3vw,44px)] leading-[1.05] font-semibold">
+          Today is {today()}
+        </h1>
+      </div>
 
-      <Card className="mt-6" aria-labelledby="verify-heading">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="verify-heading" className="text-xl font-semibold">
-            Verification
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <section
+          aria-labelledby="listings-h"
+          className="flex flex-col gap-4 rounded-panel p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]"
+        >
+          <h2 id="listings-h" className="m-0 text-xl font-semibold tracking-[-0.02em]">
+            Your listings
           </h2>
-          {status.badge}
-        </div>
-        <p className="mt-2 text-muted">{status.text}</p>
-        {user?.verificationStatus !== 'approved' && user?.verificationStatus !== 'pending' && (
-          <Button variant="secondary" className="mt-4" disabled title="Coming soon">
-            Get verified (coming soon)
-          </Button>
-        )}
-      </Card>
+          <div className="flex items-end gap-3">
+            <Sathi size={44} expression="thinking" />
+            <p className="bubble m-0 bg-marigold-tint">
+              You have no listings yet. Once you’re verified, you can add your first experience or
+              trek.
+            </p>
+          </div>
+        </section>
 
-      <Card className="mt-6">
-        <h2 className="text-xl font-semibold">Your listings</h2>
-        <p className="mt-2 text-muted">You have no listings yet.</p>
-      </Card>
-    </main>
+        <section
+          aria-labelledby="verify-heading"
+          className="flex flex-col gap-3 rounded-panel bg-mist p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="verify-heading" className="m-0 text-xl font-semibold tracking-[-0.02em]">
+              Verification
+            </h2>
+            {status.tag}
+          </div>
+          <p className="m-0 text-[15px] text-ink-2">{status.text}</p>
+          {user?.verificationStatus !== 'approved' && user?.verificationStatus !== 'pending' && (
+            <Button variant="dark" size="sm" className="self-start" disabled title="Coming soon">
+              <Icon name="upload" size={18} />
+              Get verified (coming soon)
+            </Button>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }

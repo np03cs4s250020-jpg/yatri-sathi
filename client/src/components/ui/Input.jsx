@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-export default function Input({ label, hint, error, id, className = '', ...props }) {
+export default function Input({ label, labelExtra, hint, error, id, className = '', ...props }) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const hintId = hint ? `${inputId}-hint` : undefined;
@@ -8,34 +8,40 @@ export default function Input({ label, hint, error, id, className = '', ...props
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className={className}>
-      <label htmlFor={inputId} className="block font-medium text-ink">
-        {label}
-        {props.required && (
-          <span className="text-error" aria-hidden="true">
-            {' '}
-            *
-          </span>
-        )}
-      </label>
-      {hint && (
-        <p id={hintId} className="mt-1 text-sm text-muted">
-          {hint}
-        </p>
-      )}
+    <div className={['flex flex-col gap-2', className].join(' ')}>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={inputId} className="font-semibold text-midnight">
+          {label}
+          {props.required && (
+            <span className="text-error" aria-hidden="true">
+              {' '}
+              *
+            </span>
+          )}
+        </label>
+        {labelExtra}
+      </div>
       <input
         id={inputId}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         className={[
-          'mt-1 block min-h-11 w-full rounded-lg border bg-white px-3 text-ink',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue',
+          'block min-h-13 w-full rounded-field border-[1.5px] bg-white px-4 text-midnight placeholder:text-slate',
           error ? 'border-error' : 'border-line',
         ].join(' ')}
         {...props}
       />
+      {hint && (
+        <p id={hintId} className="m-0 text-[13px] text-slate">
+          {hint}
+        </p>
+      )}
       {error && (
-        <p id={errorId} className="mt-1 text-sm text-error" role="alert">
+        <p
+          id={errorId}
+          role="alert"
+          className="m-0 flex items-center gap-1.5 text-sm font-semibold text-error"
+        >
           {error}
         </p>
       )}

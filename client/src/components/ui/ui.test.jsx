@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { Badge, Button, Card, Input, Modal } from './index.js';
+import { Button, Card, Input, Modal, OtpInput, Tag } from './index.js';
 
 describe('Button', () => {
   it('is a real button that can be reached and pressed with the keyboard', async () => {
@@ -16,11 +16,10 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a visible focus ring and a 44px minimum touch target', () => {
-    render(<Button>Pay</Button>);
+  it.each(['sm', 'md', 'lg'])('has at least a 44px touch target at size %s', (size) => {
+    render(<Button size={size}>Pay</Button>);
     const cls = screen.getByRole('button').className;
-    expect(cls).toMatch(/focus-visible:ring-2/);
-    expect(cls).toMatch(/min-h-11/);
+    expect(cls).toMatch(/min-h-(11|12|14)\b/);
     expect(cls).toMatch(/min-w-11/);
   });
 
@@ -45,9 +44,9 @@ describe('Input', () => {
   });
 });
 
-describe('Badge and Card', () => {
-  it('renders a verified badge with its text', () => {
-    render(<Badge variant="verified">Verified guide</Badge>);
+describe('Tag and Card', () => {
+  it('renders a verified tag with its text', () => {
+    render(<Tag tone="verified">Verified guide</Tag>);
     expect(screen.getByText('Verified guide')).toBeInTheDocument();
   });
 
@@ -83,5 +82,53 @@ describe('Modal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(dialog).not.toHaveAttribute('open');
+  });
+});
+
+describe('OtpInput', () => {
+  function Demo({ onValue }) {
+    const [value, setValue] = useState('');
+    return (
+      <OtpInput
+        value={value}
+        onChange={(v) => {
+          setValue(v);
+          onValue?.(v);
+        }}
+      />
+    );
+  }
+
+  it('has six labelled boxes in a named group', () => {
+    render(<Demo />);
+    expect(screen.getByRole('group', { name: '6-digit code' })).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox')).toHaveLength(6);
+    expect(screen.getByLabelText('Digit 1 of 6')).toHaveAttribute('autocomplete', 'one-time-code');
+  });
+
+  it('moves forward while typing and fills every box on paste', async () => {
+    const user = userEvent.setup();
+    const onValue = vi.fn();
+    render(<Demo onValue={onValue} />);
+    await user.click(screen.getByLabelText('Digit 1 of 6'));
+    await user.keyboard('48');
+    expect(screen.getByLabelText('Digit 3 of 6')).toHaveFocus();
+
+    await user.click(screen.getByLabelText('Digit 1 of 6'));
+    await user.paste('9 1 2-3 4 5');
+    expect(onValue).toHaveBeenLastCalledWith('912345');
+    expect(screen.getByLabelText('Digit 6 of 6')).toHaveValue('5');
+  });
+
+  it('goes back a box with Backspace and ignores letters', async () => {
+    const user = userEvent.setup();
+    const onValue = vi.fn();
+    render(<Demo onValue={onValue} />);
+    await user.click(screen.getByLabelText('Digit 1 of 6'));
+    await user.keyboard('12a');
+    expect(onValue).toHaveBeenLastCalledWith('12');
+    await user.keyboard('{Backspace}');
+    expect(onValue).toHaveBeenLastCalledWith('1');
+    expect(screen.getByLabelText('Digit 2 of 6')).toHaveFocus();
   });
 });
