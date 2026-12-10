@@ -27,6 +27,14 @@ export default function TravellerHomePage() {
         </ButtonLink>
       </section>
       <Link
+        to="/account/profile"
+        className="flex min-h-11 items-center gap-3 self-start rounded-full font-semibold text-midnight no-underline"
+      >
+        <Icon name="user" />
+        <span className="link">Profile and settings</span>
+        {user?.bio ? null : <span className="text-[13px] text-slate">Add a line for hosts</span>}
+      </Link>
+      <Link
         to="/account/security"
         className="flex min-h-11 items-center gap-3 self-start rounded-full font-semibold text-midnight no-underline"
       >

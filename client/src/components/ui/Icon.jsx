@@ -17,6 +17,12 @@ const PATHS = {
       <circle cx="12" cy="9.5" r="2.5" />
     </>
   ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20.5c.9-4 3.8-6 7.5-6s6.6 2 7.5 6" />
+    </>
+  ),
   users: (
     <>
       <circle cx="9" cy="8" r="3.5" />
