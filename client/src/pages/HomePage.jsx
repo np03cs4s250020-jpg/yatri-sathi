@@ -65,17 +65,19 @@ function Hero({ onSearch }) {
     'min-h-7 border-0 bg-transparent p-0 font-sans text-[17px] font-medium tracking-normal text-midnight';
 
   return (
-    <section className="relative flex min-h-[860px] flex-col overflow-hidden bg-[#E9C7A6]">
+    // Fills the first screen exactly (taller only if the content needs it, e.g. on phones), so the
+    // headline, dates, journey trail and Sathi are all visible before scrolling.
+    <section className="relative flex min-h-svh flex-col overflow-hidden bg-[#E9C7A6]">
       <img
         src={heroPhoto}
         alt=""
         className="absolute inset-0 h-full w-full object-cover object-[center_70%]"
       />
-      <div className="relative mx-auto flex w-full max-w-[1360px] flex-col gap-7 px-5 pt-[180px] sm:px-10 sm:pt-[172px]">
-        <h1 className="m-0 max-w-[9.5em] text-[clamp(60px,9.4vw,140px)] leading-[0.9] font-bold tracking-[-0.045em] text-balance">
+      <div className="relative mx-auto flex w-full max-w-[1360px] flex-col gap-7 px-5 pt-[clamp(120px,18vh,172px)] sm:px-10">
+        <h1 className="m-0 max-w-[9.5em] text-[length:clamp(56px,min(9.4vw,15vh),140px)] leading-[0.9] font-bold tracking-[-0.045em] text-balance">
           Nepal, with a friend.
         </h1>
-        <p className="m-0 max-w-[30em] text-[21px] leading-[1.45] text-[#1B2A35]">
+        <p className="m-0 max-w-[36em] text-[21px] leading-[1.45] text-[#1B2A35]">
           Festivals with families. Crafts with locals. Treks with licensed guides.
         </p>
         <form
@@ -116,7 +118,7 @@ function Hero({ onSearch }) {
         </form>
       </div>
 
-      <div className="relative mt-auto h-[260px]">
+      <div className="relative mt-auto h-[260px] shrink-0">
         <svg
           aria-hidden="true"
           viewBox="0 0 1440 260"

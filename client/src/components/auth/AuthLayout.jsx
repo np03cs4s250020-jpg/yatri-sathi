@@ -8,7 +8,8 @@ import heroPhoto from '../../assets/photos/machhapuchhre-dawn.jpg';
 export default function AuthLayout({ children }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-midnight p-12 text-white lg:flex">
+      {/* Pinned to the screen height so the welcome stays in view while a long form scrolls. */}
+      <div className="relative hidden h-screen flex-col justify-between overflow-hidden bg-midnight p-12 text-white lg:sticky lg:top-0 lg:flex">
         <img
           src={heroPhoto}
           alt="Machhapuchhre at dawn"
