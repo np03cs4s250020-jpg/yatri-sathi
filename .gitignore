@@ -3,3 +3,6 @@ node_modules/
 dist/
 coverage/
 .DS_Store
+
+# Photos stored locally by the API (STORAGE_DRIVER=local)
+server/uploads/

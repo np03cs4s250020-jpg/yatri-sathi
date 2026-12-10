@@ -5,7 +5,9 @@ import { renderWithAuth } from '../test/renderWithAuth.jsx';
 import ProtectedRoute from '../auth/ProtectedRoute.jsx';
 import ProfilePage from './ProfilePage.jsx';
 
-vi.mock('../lib/api.js', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
+vi.mock('../lib/api.js', () => ({
+  default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
+}));
 
 const traveller = {
   id: '1',
@@ -222,5 +224,93 @@ describe('host and guide profile (US-015)', () => {
       await screen.findByRole('heading', { name: "You don't have access to this page" }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText('Area')).not.toBeInTheDocument();
+  });
+});
+
+describe('profile photo (US-017)', () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  const jpg = () => new File(['pixels'], 'me.jpg', { type: 'image/jpeg' });
+  const photoUrl = '/uploads/avatars/1/abc.webp';
+
+  it('uploads a photo and shows it', async () => {
+    signedInAs(traveller);
+    api.put.mockResolvedValueOnce({ data: { user: { ...traveller, avatarUrl: photoUrl } } });
+    const { container } = renderWithAuth(routes, { at: '/account/profile' });
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole('button', { name: 'Add photo' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    await user.upload(screen.getByTestId('photo-input'), jpg());
+
+    expect(api.put).toHaveBeenCalledWith('/users/me/avatar', expect.any(FormData));
+    const sent = api.put.mock.calls[0][1];
+    expect(sent.get('photo').name).toBe('me.jpg');
+    expect(await screen.findByText('Your new photo is saved.')).toBeInTheDocument();
+    expect(container.querySelector(`img[src="${photoUrl}"]`)).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Change photo' })).toBeInTheDocument();
+  });
+
+  it('turns away a file that is not a JPG, PNG or WebP', async () => {
+    signedInAs(traveller);
+    renderWithAuth(routes, { at: '/account/profile' });
+    const user = userEvent.setup({ applyAccept: false });
+
+    await screen.findByRole('button', { name: 'Add photo' });
+    await user.upload(
+      screen.getByTestId('photo-input'),
+      new File(['GIF89a'], 'cat.gif', { type: 'image/gif' }),
+    );
+
+    expect(api.put).not.toHaveBeenCalled();
+    expect(screen.getByText('Upload a JPG, PNG or WebP photo')).toBeInTheDocument();
+  });
+
+  it('turns away a photo over 5 MB', async () => {
+    signedInAs(traveller);
+    renderWithAuth(routes, { at: '/account/profile' });
+    const user = userEvent.setup();
+
+    await screen.findByRole('button', { name: 'Add photo' });
+    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.jpg', { type: 'image/jpeg' });
+    await user.upload(screen.getByTestId('photo-input'), big);
+
+    expect(api.put).not.toHaveBeenCalled();
+    expect(screen.getByText('Your photo must be 5 MB or smaller')).toBeInTheDocument();
+  });
+
+  it('shows the server’s message when the upload is refused', async () => {
+    signedInAs(traveller);
+    api.put.mockRejectedValueOnce({
+      response: { status: 400, data: { error: 'Upload a JPG, PNG or WebP photo' } },
+    });
+    renderWithAuth(routes, { at: '/account/profile' });
+    const user = userEvent.setup();
+
+    await screen.findByRole('button', { name: 'Add photo' });
+    await user.upload(screen.getByTestId('photo-input'), jpg());
+
+    expect(await screen.findByText('Upload a JPG, PNG or WebP photo')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add photo' })).toBeEnabled();
+  });
+
+  it('removes the photo', async () => {
+    signedInAs({ ...traveller, avatarUrl: photoUrl });
+    api.delete.mockResolvedValueOnce({ data: { user: traveller } });
+    const { container } = renderWithAuth(routes, { at: '/account/profile' });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+
+    expect(api.delete).toHaveBeenCalledWith('/users/me/avatar');
+    expect(await screen.findByText('Your photo is removed.')).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument();
+  });
+
+  it('a host can add a photo too', async () => {
+    signedInAs(host);
+    renderWithAuth(routes, { at: '/host/profile' });
+    expect(await screen.findByRole('button', { name: 'Add photo' })).toBeInTheDocument();
   });
 });

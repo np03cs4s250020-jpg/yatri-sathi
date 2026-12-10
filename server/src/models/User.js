@@ -63,6 +63,7 @@ const userSchema = new mongoose.Schema(
     country: { type: String, trim: true },
     bio: { type: String, trim: true, maxlength: BIO_MAX },
     avatarUrl: String,
+    avatarKey: { type: String, select: false }, // storage key, so a replaced photo can be deleted
     languages: [{ type: String, trim: true }],
     // Host and guide profile
     area: { type: String, trim: true, maxlength: 80 }, // e.g. "Pokhara, Lakeside" (never the address)
@@ -101,6 +102,7 @@ userSchema.methods.twoStepRequired = function twoStepRequired() {
 hidePrivateFields(userSchema, {
   paths: [
     'passwordHash',
+    'avatarKey',
     'verification.idDocKey',
     'verification.licenceDocKey',
     'twoStep.totpSecret',

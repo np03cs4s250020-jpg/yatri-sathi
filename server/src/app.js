@@ -6,6 +6,7 @@ import { createAuthRouter } from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import userRoutes from './routes/users.routes.js';
 import { notFound, errorHandler } from './middleware/error.middleware.js';
+import { UPLOADS_DIR, UPLOADS_ROUTE } from './services/storage.service.js';
 
 export function createApp() {
   const app = express();
@@ -20,6 +21,20 @@ export function createApp() {
   );
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
+
+  // Photos stored on this server (STORAGE_DRIVER=local). With S3 they are served from the bucket.
+  if (process.env.STORAGE_DRIVER !== 's3') {
+    app.use(
+      UPLOADS_ROUTE,
+      express.static(UPLOADS_DIR, {
+        index: false,
+        dotfiles: 'deny',
+        maxAge: '365d', // every upload gets a new file name
+        immutable: true,
+        setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff'),
+      }),
+    );
+  }
 
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', createAuthRouter());

@@ -9,6 +9,7 @@ export default defineConfig({
     // Forward API calls to the Express server during development.
     proxy: {
       '/api': 'http://localhost:5050',
+      '/uploads': 'http://localhost:5050', // photos stored on the API server in development
     },
   },
   test: {
