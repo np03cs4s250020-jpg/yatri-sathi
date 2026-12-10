@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { m, useAnimate, useReducedMotion } from 'motion/react';
 
 /**
  * Six boxes for a one-time code. Each box is a real input with its own label, so screen readers
@@ -15,6 +16,15 @@ export default function OtpInput({
   autoFocus = false,
 }) {
   const refs = useRef([]);
+  const [scope, animate] = useAnimate();
+  const still = useReducedMotion();
+
+  // Shake once each time the code turns out to be wrong.
+  useEffect(() => {
+    if (invalid && !still && scope.current) {
+      animate(scope.current, { x: [0, -10, 10, -7, 7, -3, 0] }, { duration: 0.45 });
+    }
+  }, [invalid, still, animate, scope]);
   const digits = Array.from({ length }, (_, i) => value[i] ?? '');
 
   function focus(i) {
@@ -48,7 +58,7 @@ export default function OtpInput({
   }
 
   return (
-    <div role="group" aria-label={label} className="flex gap-2">
+    <m.div ref={scope} role="group" aria-label={label} className="flex gap-2">
       {digits.map((d, i) => (
         <input
           key={i}
@@ -80,6 +90,6 @@ export default function OtpInput({
           ].join(' ')}
         />
       ))}
-    </div>
+    </m.div>
   );
 }

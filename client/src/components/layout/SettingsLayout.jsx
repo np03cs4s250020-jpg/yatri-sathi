@@ -1,5 +1,8 @@
+import { m } from 'motion/react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth.js';
+import PageTransition from '../motion/PageTransition.jsx';
+import { SPRING } from '../motion/tokens.js';
 import Icon from '../ui/Icon.jsx';
 
 // The design's settings menu. Only pages that exist are listed; the rest come with their features.
@@ -35,11 +38,22 @@ export default function SettingsLayout() {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                [itemBase, 'text-midnight', isActive ? 'bg-mist' : 'hover:bg-mist'].join(' ')
+                [itemBase, 'relative text-midnight', isActive ? '' : 'hover:bg-mist'].join(' ')
               }
             >
-              <Icon name={item.icon} />
-              {item.label}
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <m.span
+                      layoutId="settings-nav"
+                      transition={SPRING}
+                      className="absolute inset-0 rounded-[14px] bg-mist"
+                    />
+                  )}
+                  <Icon name={item.icon} className="relative" />
+                  <span className="relative">{item.label}</span>
+                </>
+              )}
             </NavLink>
           ))}
           <button
@@ -55,9 +69,9 @@ export default function SettingsLayout() {
           </button>
         </div>
       </nav>
-      <div className="min-w-0">
+      <PageTransition className="min-w-0">
         <Outlet />
-      </div>
+      </PageTransition>
     </main>
   );
 }

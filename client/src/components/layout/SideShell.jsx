@@ -1,7 +1,10 @@
+import { m } from 'motion/react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth.js';
 import { ROLE_LABELS } from '../../auth/roles.js';
 import { Sathi } from '../brand/index.js';
+import PageTransition from '../motion/PageTransition.jsx';
+import { SPRING } from '../motion/tokens.js';
 import Avatar from '../ui/Avatar.jsx';
 import Icon from '../ui/Icon.jsx';
 
@@ -53,12 +56,24 @@ export default function SideShell({ area }) {
               className={({ isActive }) =>
                 [
                   linkBase,
-                  isActive ? 'bg-midnight-2 text-white' : 'text-line-strong hover:text-white',
+                  'relative transition-colors duration-200',
+                  isActive ? 'text-white' : 'text-line-strong hover:text-white',
                 ].join(' ')
               }
             >
-              <Icon name={item.icon} />
-              {item.label}
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <m.span
+                      layoutId={`side-nav-${area}`}
+                      transition={SPRING}
+                      className="absolute inset-0 rounded-[14px] bg-midnight-2"
+                    />
+                  )}
+                  <Icon name={item.icon} className="relative" />
+                  <span className="relative">{item.label}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -79,7 +94,9 @@ export default function SideShell({ area }) {
         </div>
       </aside>
       <main className="min-w-0 bg-white px-5 pt-8 pb-16 sm:px-10">
-        <Outlet />
+        <PageTransition>
+          <Outlet />
+        </PageTransition>
       </main>
     </div>
   );
