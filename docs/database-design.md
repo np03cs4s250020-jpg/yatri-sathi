@@ -40,6 +40,9 @@ erDiagram
         string bio
         string avatarUrl
         string[] languages
+        string area "hosts and guides: general area, never the address"
+        number experienceYears "hosts and guides"
+        string[] regions "guides: trekking regions"
         object verification "status, licenceNo, licenceExpiry, idDocKey (private), licenceDocKey (private), reviewedBy, reviewedAt"
         boolean isSuspended
         boolean emailVerified

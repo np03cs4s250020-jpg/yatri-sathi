@@ -1,5 +1,5 @@
 import { body } from 'express-validator';
-import { BIO_MAX } from '../models/User.js';
+import { BIO_MAX, TREK_REGIONS } from '../models/User.js';
 
 /** Fields every user can edit on their own profile. All optional: only what is sent changes. */
 export const profileRules = [
@@ -37,4 +37,23 @@ export const profileRules = [
     .trim()
     .isLength({ max: BIO_MAX })
     .withMessage(`Keep your bio to ${BIO_MAX} characters or fewer`),
+];
+
+/** Extra fields for hosts and guides. */
+export const hostProfileRules = [
+  ...profileRules,
+  body('area')
+    .optional()
+    .isString()
+    .withMessage('Please enter your area')
+    .trim()
+    .isLength({ max: 80 })
+    .withMessage('Area must be 80 characters or fewer'),
+  body('experienceYears')
+    .optional({ values: 'null' })
+    .isInt({ min: 0, max: 60 })
+    .withMessage('Years of experience must be a whole number from 0 to 60')
+    .toInt(),
+  body('regions').optional().isArray().withMessage('Choose regions from the list'),
+  body('regions.*').isIn(TREK_REGIONS).withMessage('Choose regions from the list'),
 ];

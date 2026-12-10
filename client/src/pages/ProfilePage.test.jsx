@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import api from '../lib/api.js';
 import { renderWithAuth } from '../test/renderWithAuth.jsx';
@@ -18,12 +18,31 @@ const traveller = {
   createdAt: '2026-10-05T10:00:00.000Z',
   twoStep: { enabled: false, method: null, required: false },
 };
+const host = {
+  ...traveller,
+  id: '2',
+  name: 'Sita Gurung',
+  email: 'sita@example.com',
+  role: 'host',
+  country: 'Nepal',
+  twoStep: { enabled: true, method: 'email', required: true },
+};
+const guide = { ...host, id: '3', name: 'Dawa Sherpa', role: 'guide', regions: ['Everest'] };
+
 const routes = [
   {
     path: '/account/profile',
     element: (
       <ProtectedRoute roles={['traveller']}>
         <ProfilePage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/host/profile',
+    element: (
+      <ProtectedRoute roles={['host', 'guide']}>
+        <ProfilePage inShell />
       </ProtectedRoute>
     ),
   },
@@ -134,5 +153,74 @@ describe('traveller profile (US-014)', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(country).toHaveValue('United Kingdom');
+  });
+});
+
+describe('host and guide profile (US-015)', () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it('a host saves area and years hosting, with no trekking regions', async () => {
+    signedInAs(host);
+    api.patch.mockResolvedValueOnce({
+      data: { user: { ...host, area: 'Pokhara, Lakeside', experienceYears: 3 } },
+    });
+    renderWithAuth(routes, { at: '/host/profile' });
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole('heading', { name: 'Your hosting' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Trekking regions' })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Area'), 'Pokhara, Lakeside');
+    await user.type(screen.getByLabelText('Years hosting'), '3');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(api.patch).toHaveBeenCalledWith(
+      '/users/me/host-profile',
+      expect.objectContaining({ area: 'Pokhara, Lakeside', experienceYears: 3 }),
+    );
+    expect(api.patch.mock.calls[0][1]).not.toHaveProperty('regions');
+    expect(await screen.findByText('Your profile is saved.')).toBeInTheDocument();
+  });
+
+  it('a guide picks trekking regions', async () => {
+    signedInAs(guide);
+    api.patch.mockResolvedValueOnce({ data: { user: { ...guide, regions: ['Langtang'] } } });
+    renderWithAuth(routes, { at: '/host/profile' });
+    const user = userEvent.setup();
+
+    const regions = await screen.findByRole('group', { name: 'Trekking regions' });
+    const everest = within(regions).getByRole('button', { name: 'Everest' });
+    expect(everest).toHaveAttribute('aria-pressed', 'true');
+    await user.click(everest);
+    await user.click(within(regions).getByRole('button', { name: 'Langtang' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(api.patch).toHaveBeenCalledWith(
+      '/users/me/host-profile',
+      expect.objectContaining({ regions: ['Langtang'], experienceYears: null }),
+    );
+  });
+
+  it('rejects years that are not a whole number up to 60', async () => {
+    signedInAs(guide);
+    renderWithAuth(routes, { at: '/host/profile' });
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('Years guiding'), '75');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Years of experience must be a whole number from 0 to 60'),
+    ).toBeInTheDocument();
+  });
+
+  it('a traveller cannot open the host profile editor', async () => {
+    signedInAs(traveller);
+    renderWithAuth(routes, { at: '/host/profile' });
+
+    expect(
+      await screen.findByRole('heading', { name: "You don't have access to this page" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Area')).not.toBeInTheDocument();
   });
 });

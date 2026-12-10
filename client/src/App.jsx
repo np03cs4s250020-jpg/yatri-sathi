@@ -40,6 +40,7 @@ export default function App() {
           <Route element={<ProtectedRoute roles={['host', 'guide']} />}>
             <Route element={<SideShell area="host" />}>
               <Route path="/host" element={<HostDashboardPage />} />
+              <Route path="/host/profile" element={<ProfilePage inShell />} />
               <Route path="/host/security" element={<SecurityPage inShell />} />
             </Route>
           </Route>

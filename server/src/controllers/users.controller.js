@@ -2,6 +2,7 @@ import { matchedData } from 'express-validator';
 import { publicUser } from './auth.controller.js';
 
 const PROFILE_FIELDS = ['name', 'country', 'languages', 'bio'];
+const HOST_FIELDS = ['area', 'experienceYears', 'regions'];
 
 /** Copies only validated fields onto the user (so role, email or verification can never be set here). */
 async function saveFields(req, res, next, allowed) {
@@ -20,6 +21,7 @@ async function saveFields(req, res, next, allowed) {
         const seen = new Set();
         value = value.filter((l) => !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()));
       }
+      if (field === 'regions') value = [...new Set(value)];
       user.set(field, value);
     }
     await user.save();
@@ -32,6 +34,17 @@ async function saveFields(req, res, next, allowed) {
 /** PATCH /api/users/me — name, country, languages and bio. */
 export function updateMe(req, res, next) {
   return saveFields(req, res, next, PROFILE_FIELDS);
+}
+
+/** PATCH /api/users/me/host-profile — hosts and guides: the above plus area, experience and regions. */
+export function updateHostProfile(req, res, next) {
+  if ('regions' in req.body && req.user.role !== 'guide') {
+    return res.status(400).json({
+      error: 'Only trekking guides can add trekking regions',
+      fields: { regions: 'Only trekking guides can add trekking regions' },
+    });
+  }
+  return saveFields(req, res, next, [...PROFILE_FIELDS, ...HOST_FIELDS]);
 }
 
 /** PATCH /api/users/:id — only allowed for your own id; anyone else's profile is 403. */

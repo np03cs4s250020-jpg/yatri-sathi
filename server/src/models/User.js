@@ -11,6 +11,19 @@ export const TWO_STEP_METHODS = ['email', 'totp'];
 const BCRYPT_ROUNDS = process.env.NODE_ENV === 'test' ? 4 : 12;
 export const VERIFICATION_STATUSES = ['none', 'pending', 'approved', 'rejected'];
 export const BIO_MAX = 500;
+// Trekking regions a licensed guide can say they work in (a fixed list keeps search filters clean).
+export const TREK_REGIONS = [
+  'Everest',
+  'Annapurna',
+  'Langtang',
+  'Manaslu',
+  'Mustang',
+  'Dolpo',
+  'Kanchenjunga',
+  'Makalu',
+  'Rolwaling',
+  'Far West',
+];
 
 const verificationSchema = new mongoose.Schema(
   {
@@ -51,6 +64,10 @@ const userSchema = new mongoose.Schema(
     bio: { type: String, trim: true, maxlength: BIO_MAX },
     avatarUrl: String,
     languages: [{ type: String, trim: true }],
+    // Host and guide profile
+    area: { type: String, trim: true, maxlength: 80 }, // e.g. "Pokhara, Lakeside" (never the address)
+    experienceYears: { type: Number, min: 0, max: 60 },
+    regions: [{ type: String, enum: TREK_REGIONS }], // guides only
     verification: { type: verificationSchema, default: () => ({}) },
     isSuspended: { type: Boolean, default: false },
     twoStep: { type: twoStepSchema, default: () => ({}) },
