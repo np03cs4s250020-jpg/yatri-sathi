@@ -30,6 +30,9 @@ function checkForm(form) {
   if (!/^\S+@\S+\.\S+$/.test(form.email.trim()))
     fields.email = 'Please enter a valid email address';
   if (form.password.length < 8) fields.password = 'Password must be at least 8 characters';
+  if (!form.confirmPassword) fields.confirmPassword = 'Please type your password again';
+  else if (form.confirmPassword !== form.password)
+    fields.confirmPassword = 'Passwords do not match';
   if (!form.country.trim()) fields.country = 'Please enter your country';
   return fields;
 }
@@ -45,6 +48,7 @@ export default function RegisterPage() {
     name: '',
     email: '',
     password: '',
+    confirmPassword: '',
     country: '',
     role: startRole,
   });
@@ -63,7 +67,9 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      const { twoStep } = await register(form);
+      // The confirmation only guards against typos here; the API never needs it.
+      const { name, email, password, country, role } = form;
+      const { twoStep } = await register({ name, email, password, country, role });
       // Step 2 of 2: confirm the email with the code we just sent.
       navigate('/verify', { state: { twoStep } });
     } catch (err) {
@@ -133,6 +139,16 @@ export default function RegisterPage() {
           value={form.password}
           onChange={update('password')}
           error={errors.password}
+        />
+        <Input
+          label="Confirm password"
+          name="confirmPassword"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={form.confirmPassword}
+          onChange={update('confirmPassword')}
+          error={errors.confirmPassword}
         />
         <Input
           label="Country"

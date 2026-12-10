@@ -42,9 +42,12 @@ async function fillForm(user, overrides = {}) {
     country: 'Australia',
     ...overrides,
   };
+  if (!('confirmPassword' in overrides)) values.confirmPassword = values.password;
   if (values.name) await user.type(screen.getByLabelText(/Full name/), values.name);
   if (values.email) await user.type(screen.getByLabelText(/Email/), values.email);
-  if (values.password) await user.type(screen.getByLabelText(/Password/), values.password);
+  if (values.password) await user.type(screen.getByLabelText(/^Password/), values.password);
+  if (values.confirmPassword)
+    await user.type(screen.getByLabelText(/Confirm password/), values.confirmPassword);
   if (values.country) await user.type(screen.getByLabelText(/Country/), values.country);
 }
 
@@ -99,8 +102,21 @@ describe('RegisterPage', () => {
     await fillForm(user, { password: 'short' });
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
-    expect(screen.getByLabelText(/Password/)).toHaveAccessibleDescription(
+    expect(screen.getByLabelText(/^Password/)).toHaveAccessibleDescription(
       expect.stringContaining('Password must be at least 8 characters'),
+    );
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('asks again when the two passwords do not match, without calling the API', async () => {
+    const user = userEvent.setup();
+    renderWithAuth(routes, { at: '/register' });
+
+    await fillForm(user, { confirmPassword: 'correct-horse-2' });
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(screen.getByLabelText(/Confirm password/)).toHaveAccessibleDescription(
+      expect.stringContaining('Passwords do not match'),
     );
     expect(api.post).not.toHaveBeenCalled();
   });
