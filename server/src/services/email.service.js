@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { describeDevice, signInCodeEmail, signupCodeEmail } from './emailTemplates.js';
 
 // Sends email through SMTP when SMTP_HOST is set (e.g. Amazon SES SMTP or a test inbox such as
 // Mailtrap). Without SMTP in development, the message is printed in the server console instead.
@@ -21,9 +22,9 @@ function getTransport() {
   return transport;
 }
 
-export async function sendEmail({ to, subject, text, html }) {
+export async function sendEmail({ to, subject, text, html, attachments }) {
   if (process.env.NODE_ENV === 'test') {
-    outbox.push({ to, subject, text, html });
+    outbox.push({ to, subject, text, html, attachments });
     return;
   }
   if (!process.env.SMTP_HOST) {
@@ -37,38 +38,30 @@ export async function sendEmail({ to, subject, text, html }) {
     subject,
     text,
     html,
+    attachments,
   });
 }
 
-const PURPOSE_LINES = {
-  signup: 'Enter this code to confirm your email and finish creating your Yatri Sathi account.',
-  login: 'Enter this code to finish signing in to Yatri Sathi.',
-  setup: 'Enter this code to turn on two-step sign-in for your Yatri Sathi account.',
-};
+const SECURITY_PATH = { host: '/host/security', guide: '/host/security', admin: '/admin/security' };
 
-/** The 6-digit code email used at sign-up, sign-in and two-step setup. */
-export function sendCodeEmail({ to, name, code, purpose, minutes }) {
-  const line = PURPOSE_LINES[purpose] ?? PURPOSE_LINES.login;
-  const text = [
-    `Namaste ${name},`,
-    '',
-    line,
-    '',
-    `Your code: ${code}`,
-    '',
-    `It works for ${minutes} minutes and can be used once.`,
-    'If you did not try to sign in, you can ignore this email. Someone may have typed your address by mistake.',
-    '',
-    'Yatri Sathi',
-  ].join('\n');
-  const html = `<div style="font-family: Arial, sans-serif; color: #0B1620; line-height: 1.5">
-<p>Namaste ${escapeHtml(name)},</p><p>${line}</p>
-<p style="font-size: 32px; font-weight: 700; letter-spacing: 8px; margin: 24px 0">${code}</p>
-<p style="color: #56626C">It works for ${minutes} minutes and can be used once. If you did not try to sign in, you can ignore this email.</p>
-<p>Yatri Sathi</p></div>`;
-  return sendEmail({ to, subject: 'Your Yatri Sathi code', text, html });
+/**
+ * The 6-digit code email used at sign-up, sign-in and two-step setup.
+ * Sign-up gets the welcome design; sign-in and setup get the quiet security design.
+ */
+export function sendCodeEmail({ to, name, code, purpose, minutes, role, userAgent }) {
+  const mail =
+    purpose === 'signup'
+      ? signupCodeEmail({ name, code, minutes })
+      : signInCodeEmail({
+          code,
+          minutes,
+          purpose,
+          device: describeDevice(userAgent),
+          securityUrl: `${clientUrl()}${SECURITY_PATH[role] ?? '/account/security'}`,
+        });
+  return sendEmail({ to, ...mail });
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function clientUrl() {
+  return (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
 }

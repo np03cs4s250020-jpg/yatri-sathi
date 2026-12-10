@@ -68,7 +68,7 @@ export function challengeInfo(challenge, user) {
 }
 
 /** Emails a fresh 6-digit code for the challenge. Resets the attempt counter and any lock. */
-export async function sendEmailCode(challenge, user) {
+export async function sendEmailCode(challenge, user, { userAgent } = {}) {
   const code = sixDigitCode();
   challenge.method = 'email';
   challenge.codeHash = hashSecret(code, challenge.id);
@@ -83,11 +83,13 @@ export async function sendEmailCode(challenge, user) {
     code,
     purpose: challenge.purpose,
     minutes: CODE_MINUTES,
+    role: user.role,
+    userAgent,
   });
 }
 
 /** Starts a second step after sign-up or a correct password, or for two-step setup. */
-export async function startChallenge(user, purpose, { method } = {}) {
+export async function startChallenge(user, purpose, { method, userAgent } = {}) {
   // One pending challenge per person and purpose.
   await AuthChallenge.deleteMany({ user: user._id, purpose });
   const useApp = method
@@ -99,12 +101,12 @@ export async function startChallenge(user, purpose, { method } = {}) {
     method: useApp ? 'totp' : 'email',
   });
   if (useApp) await challenge.save();
-  else await sendEmailCode(challenge, user);
+  else await sendEmailCode(challenge, user, { userAgent });
   return challenge;
 }
 
 /** Sends a new email code, at most once every 30 seconds. Also how someone switches to email. */
-export async function resendEmailCode(challenge, user) {
+export async function resendEmailCode(challenge, user, { userAgent } = {}) {
   const waited = challenge.lastSentAt
     ? (Date.now() - challenge.lastSentAt.getTime()) / 1000
     : Infinity;
@@ -114,7 +116,7 @@ export async function resendEmailCode(challenge, user) {
       resendInSeconds: wait,
     });
   }
-  await sendEmailCode(challenge, user);
+  await sendEmailCode(challenge, user, { userAgent });
 }
 
 async function wrongCode(challenge, user) {

@@ -79,7 +79,7 @@ export const verifyChallenge = handle(async (req, res) => {
 
 export const resendChallenge = handle(async (req, res) => {
   const { challenge, user } = await pendingChallenge(req);
-  await resendEmailCode(challenge, user);
+  await resendEmailCode(challenge, user, { userAgent: req.get('user-agent') });
   res.json({ twoStep: challengeInfo(challenge, user) });
 });
 
@@ -102,7 +102,10 @@ export const startSetup = handle(async (req, res) => {
     const qr = await QRCode.toString(url, { type: 'svg', margin: 1, color: { dark: '#0B1620' } });
     return res.json({ method: 'totp', secret: groupSecret(secret), otpauthUrl: url, qrSvg: qr });
   }
-  const challenge = await startChallenge(user, 'setup', { method: 'email' });
+  const challenge = await startChallenge(user, 'setup', {
+    method: 'email',
+    userAgent: req.get('user-agent'),
+  });
   return res.json({
     method: 'email',
     email: maskEmail(user.email),
@@ -115,7 +118,7 @@ export const resendSetup = handle(async (req, res) => {
   const user = await loadUserWithSecrets(req.user.id);
   const challenge = await AuthChallenge.findOne({ user: user._id, purpose: 'setup' });
   if (!challenge) throw new TwoStepError(400, 'Start again by choosing a method.');
-  await resendEmailCode(challenge, user);
+  await resendEmailCode(challenge, user, { userAgent: req.get('user-agent') });
   res.json({ method: 'email', email: maskEmail(user.email), ...challengeInfo(challenge, user) });
 });
 
