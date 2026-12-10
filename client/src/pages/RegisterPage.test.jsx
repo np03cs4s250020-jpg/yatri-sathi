@@ -108,6 +108,22 @@ describe('RegisterPage', () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 
+  it('asks for a number in the password, without calling the API', async () => {
+    const user = userEvent.setup();
+    renderWithAuth(routes, { at: '/register' });
+
+    expect(screen.getByLabelText(/^Password/)).toHaveAccessibleDescription(
+      expect.stringContaining('At least 8 characters, with a number.'),
+    );
+    await fillForm(user, { password: 'no-numbers-here', confirmPassword: 'no-numbers-here' });
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(screen.getByLabelText(/^Password/)).toHaveAccessibleDescription(
+      expect.stringContaining('Include at least one number'),
+    );
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
   it('asks again when the two passwords do not match, without calling the API', async () => {
     const user = userEvent.setup();
     renderWithAuth(routes, { at: '/register' });

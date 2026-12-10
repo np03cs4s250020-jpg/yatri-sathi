@@ -85,12 +85,7 @@ describe('choose a new password (US-018)', () => {
   });
 
   it.each([
-    [
-      'without a number',
-      'no-numbers-here',
-      'no-numbers-here',
-      'Your password needs: includes a number',
-    ],
+    ['without a number', 'no-numbers-here', 'no-numbers-here', 'Include at least one number'],
     ['that does not match', 'new-trail-2027', 'new-trail-2028', 'Passwords do not match'],
   ])('stops a password %s', async (_, password, again, message) => {
     const user = userEvent.setup();

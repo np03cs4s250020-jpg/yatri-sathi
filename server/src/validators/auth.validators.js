@@ -1,6 +1,18 @@
 import { body } from 'express-validator';
 import { PUBLIC_ROLES } from '../models/User.js';
 
+/** A new password, at sign-up and reset: 8–128 characters with at least one number. */
+const newPasswordRule = () =>
+  body('password')
+    .isString()
+    .withMessage('Password must be at least 8 characters')
+    .isLength({ min: 8 })
+    .withMessage('Password must be at least 8 characters')
+    .isLength({ max: 128 })
+    .withMessage('Password must be 128 characters or fewer')
+    .matches(/\d/)
+    .withMessage('Include at least one number');
+
 export const registerRules = [
   body('name')
     .trim()
@@ -13,13 +25,7 @@ export const registerRules = [
     .isEmail()
     .withMessage('Please enter a valid email address')
     .normalizeEmail({ gmail_remove_dots: false }),
-  body('password')
-    .isString()
-    .withMessage('Password must be at least 8 characters')
-    .isLength({ min: 8 })
-    .withMessage('Password must be at least 8 characters')
-    .isLength({ max: 128 })
-    .withMessage('Password must be 128 characters or fewer'),
+  newPasswordRule(),
   body('country').trim().notEmpty().withMessage('Please enter your country').isLength({ max: 60 }),
   body('role').optional().isIn(PUBLIC_ROLES).withMessage('Choose traveller, host or guide'),
 ];
@@ -84,15 +90,4 @@ const tokenRule = body('token')
 
 export const resetCheckRules = [tokenRule];
 
-export const resetPasswordRules = [
-  tokenRule,
-  body('password')
-    .isString()
-    .withMessage('Password must be at least 8 characters')
-    .isLength({ min: 8 })
-    .withMessage('Password must be at least 8 characters')
-    .isLength({ max: 128 })
-    .withMessage('Password must be 128 characters or fewer')
-    .matches(/\d/)
-    .withMessage('Include at least one number'),
-];
+export const resetPasswordRules = [tokenRule, newPasswordRule()];
