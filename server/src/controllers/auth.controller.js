@@ -45,7 +45,7 @@ export async function register(req, res, next) {
     user.password = password;
     await user.save();
     // No session yet: the account is finished once the emailed code is entered.
-    const challenge = await startChallenge(user, 'signup');
+    const challenge = await startChallenge(user, 'signup', { userAgent: req.get('user-agent') });
     setChallengeCookie(res, challenge);
     return res.status(201).json({ twoStep: challengeInfo(challenge, user) });
   } catch (err) {
@@ -77,7 +77,7 @@ export async function login(req, res, next) {
     }
     if (needsSecondStep(user) && !(user.emailVerified && isTrustedDevice(req, user))) {
       // Password is right; the session cookie is only set after the second step.
-      const challenge = await startChallenge(user, 'login');
+      const challenge = await startChallenge(user, 'login', { userAgent: req.get('user-agent') });
       setChallengeCookie(res, challenge);
       return res.json({ twoStep: challengeInfo(challenge, user) });
     }
