@@ -10,6 +10,7 @@ export const TWO_STEP_METHODS = ['email', 'totp'];
 
 const BCRYPT_ROUNDS = process.env.NODE_ENV === 'test' ? 4 : 12;
 export const VERIFICATION_STATUSES = ['none', 'pending', 'approved', 'rejected'];
+export const BIO_MAX = 500;
 
 const verificationSchema = new mongoose.Schema(
   {
@@ -47,7 +48,7 @@ const userSchema = new mongoose.Schema(
     emailVerified: { type: Boolean, default: false },
     role: { type: String, enum: ROLES, default: 'traveller' },
     country: { type: String, trim: true },
-    bio: { type: String, maxlength: 1000 },
+    bio: { type: String, trim: true, maxlength: BIO_MAX },
     avatarUrl: String,
     languages: [{ type: String, trim: true }],
     verification: { type: verificationSchema, default: () => ({}) },

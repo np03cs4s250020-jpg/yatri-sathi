@@ -2,11 +2,13 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import AuthProvider from './auth/AuthProvider.jsx';
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import Layout from './components/layout/Layout.jsx';
+import SettingsLayout from './components/layout/SettingsLayout.jsx';
 import SideShell from './components/layout/SideShell.jsx';
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import HostDashboardPage from './pages/HostDashboardPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import SecurityPage from './pages/SecurityPage.jsx';
 import TravellerHomePage from './pages/TravellerHomePage.jsx';
@@ -27,7 +29,10 @@ export default function App() {
           <Route element={<Layout />}>
             <Route element={<ProtectedRoute roles={['traveller']} />}>
               <Route path="/account" element={<TravellerHomePage />} />
-              <Route path="/account/security" element={<SecurityPage />} />
+              <Route element={<SettingsLayout />}>
+                <Route path="/account/profile" element={<ProfilePage />} />
+                <Route path="/account/security" element={<SecurityPage />} />
+              </Route>
             </Route>
           </Route>
 

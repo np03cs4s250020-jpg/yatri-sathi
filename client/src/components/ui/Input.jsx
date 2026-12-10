@@ -1,6 +1,16 @@
 import { useId } from 'react';
 
-export default function Input({ label, labelExtra, hint, error, id, className = '', ...props }) {
+/** A labelled text field. Pass `as="textarea"` (with `rows`) for several lines. */
+export default function Input({
+  as: Field = 'input',
+  label,
+  labelExtra,
+  hint,
+  error,
+  id,
+  className = '',
+  ...props
+}) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const hintId = hint ? `${inputId}-hint` : undefined;
@@ -21,12 +31,13 @@ export default function Input({ label, labelExtra, hint, error, id, className = 
         </label>
         {labelExtra}
       </div>
-      <input
+      <Field
         id={inputId}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         className={[
           'block min-h-13 w-full rounded-field border-[1.5px] bg-white px-4 text-midnight placeholder:text-slate',
+          Field === 'textarea' ? 'resize-y py-3.5' : '',
           error ? 'border-error' : 'border-line',
         ].join(' ')}
         {...props}

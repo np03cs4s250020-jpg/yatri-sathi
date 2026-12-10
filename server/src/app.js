@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import healthRoutes from './routes/health.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import userRoutes from './routes/users.routes.js';
 import { notFound, errorHandler } from './middleware/error.middleware.js';
 
 export function createApp() {
@@ -23,6 +24,7 @@ export function createApp() {
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', createAuthRouter());
   app.use('/api/admin', adminRoutes);
+  app.use('/api/users', userRoutes);
 
   app.use(notFound);
   app.use(errorHandler);
