@@ -2,6 +2,11 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { login, logout, me, register } from '../controllers/auth.controller.js';
 import {
+  checkReset,
+  forgotPassword,
+  resetPassword,
+} from '../controllers/passwordReset.controller.js';
+import {
   confirmSetup,
   disable,
   getChallenge,
@@ -16,9 +21,12 @@ import { requireAuth } from '../middleware/auth.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
 import {
   confirmSetupRules,
+  forgotPasswordRules,
   loginRules,
   passwordRules,
   registerRules,
+  resetCheckRules,
+  resetPasswordRules,
   setupRules,
   verifyCodeRules,
 } from '../validators/auth.validators.js';
@@ -65,9 +73,28 @@ export function createAuthRouter() {
     },
   );
 
+  // Reset emails: 10 requests per 15 minutes per IP address (each person also gets at most
+  // one new link every 30 seconds). Link checks are limited too, though tokens can't be guessed.
+  const forgotLimiter = limiter(
+    15,
+    'FORGOT_RATE_LIMIT',
+    10,
+    'Too many reset requests. Please wait 15 minutes and try again.',
+  );
+  const resetLimiter = limiter(
+    15,
+    'RESET_RATE_LIMIT',
+    30,
+    'Too many attempts. Please wait 15 minutes and try again.',
+  );
+
   router.post('/register', signupLimiter, registerRules, validate, register);
   router.post('/login', loginLimiter, loginRules, validate, login);
   router.post('/logout', logout);
+
+  router.post('/forgot-password', forgotLimiter, forgotPasswordRules, validate, forgotPassword);
+  router.post('/reset-password/check', resetLimiter, resetCheckRules, validate, checkReset);
+  router.post('/reset-password', resetLimiter, resetPasswordRules, validate, resetPassword);
   router.get('/me', requireAuth, me);
 
   // Second step after sign-up or password (uses the challenge cookie, no session yet).

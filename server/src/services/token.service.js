@@ -15,9 +15,13 @@ function secret() {
 // Every token carries a `typ`, and each reader checks it, so a challenge or trusted-device token
 // can never be used as a session.
 export function signToken(user) {
-  return jwt.sign({ sub: user.id, role: user.role, typ: 'session' }, secret(), {
-    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  });
+  return jwt.sign(
+    { sub: user.id, role: user.role, typ: 'session', sv: user.sessionVersion ?? 0 },
+    secret(),
+    {
+      expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+    },
+  );
 }
 
 export function verifyToken(token, typ = 'session') {

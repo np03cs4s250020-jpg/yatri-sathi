@@ -1,5 +1,11 @@
 import nodemailer from 'nodemailer';
-import { describeDevice, signInCodeEmail, signupCodeEmail } from './emailTemplates.js';
+import {
+  describeDevice,
+  passwordChangedEmail,
+  resetEmail,
+  signInCodeEmail,
+  signupCodeEmail,
+} from './emailTemplates.js';
 
 // Sends email through SMTP when SMTP_HOST is set (e.g. Amazon SES SMTP or a test inbox such as
 // Mailtrap). Without SMTP in development, the message is printed in the server console instead.
@@ -64,4 +70,21 @@ export function sendCodeEmail({ to, name, code, purpose, minutes, role, userAgen
 
 function clientUrl() {
   return (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+}
+
+/**
+ * The reset link. The token goes after "#", so it is never sent to a server: it stays out of
+ * access logs and out of the Referer header when the page loads fonts or images.
+ */
+export function sendResetEmail({ to, token, minutes }) {
+  const url = `${clientUrl()}/reset-password#token=${token}`;
+  return sendEmail({ to, ...resetEmail({ url, minutes }) });
+}
+
+export function sendPasswordChangedEmail({ to, userAgent }) {
+  const mail = passwordChangedEmail({
+    device: describeDevice(userAgent),
+    resetUrl: `${clientUrl()}/forgot-password`,
+  });
+  return sendEmail({ to, ...mail });
 }

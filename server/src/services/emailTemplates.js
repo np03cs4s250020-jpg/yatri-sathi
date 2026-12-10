@@ -19,6 +19,8 @@ const C = {
   goldText: '#7A4E00',
   warnTint: '#FDF1E2',
   warn: '#A85A06',
+  errTint: '#FBEAEA',
+  err: '#C0262D',
 };
 const HEAD = "'Bricolage Grotesque','Helvetica Neue',Helvetica,Arial,sans-serif";
 const BODY = "Geist,'Helvetica Neue',Helvetica,Arial,sans-serif";
@@ -80,6 +82,22 @@ const button = (label, href) =>
       `<a href="${escapeHtml(href)}" style="display:inline-block;font-family:${BODY};font-size:16px;line-height:20px;font-weight:600;color:${C.ink};text-decoration:none;white-space:nowrap;padding:12px 26px;border:2px solid ${C.ink};border-radius:999px">${label}</a></td></tr>`,
     '',
     'auto',
+  )}</div>`;
+
+/** Filled button (the one main action in the email). */
+const solidButton = (label, href, bg = '#D81E47') =>
+  `<div style="margin-top:20px">${table(
+    `<tr><td align="center" bgcolor="${bg}" style="border-radius:999px;background:${bg}">` +
+      `<a href="${escapeHtml(href)}" style="display:inline-block;font-family:${BODY};font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;white-space:nowrap;padding:14px 28px;border-radius:999px">${label}</a></td></tr>`,
+    '',
+    'auto',
+  )}</div>`;
+
+const dangerCallout = (title, text) =>
+  `<div style="margin-top:20px">${table(
+    `<tr><td bgcolor="${C.errTint}" style="background:${C.errTint};border-radius:16px;padding:16px 18px">` +
+      `<p style="margin:0;font-family:${BODY};font-size:15px;line-height:21px;font-weight:600;color:${C.err}">${title}</p>` +
+      `<p style="margin:4px 0 0;font-family:${BODY};font-size:14px;line-height:21px;color:${C.ink2}">${text}</p></td></tr>`,
   )}</div>`;
 
 /** Sathi speaks: only on friendly emails, never on security or payment ones. */
@@ -284,6 +302,86 @@ export function signInCodeEmail({
     '',
     'Wasn’t you? Don’t share this code with anyone, even us. Without it nobody can get in, but someone may know your password, so change it soon.',
     securityUrl ? `Security settings: ${securityUrl}` : '',
+    '',
+    'Yatri Sathi · Kathmandu, Nepal',
+  ]
+    .filter((l, i, a) => !(l === '' && a[i - 1] === ''))
+    .join('\n');
+  return {
+    subject,
+    text,
+    html: layout({
+      subject,
+      preheader,
+      content,
+      why: 'We send security emails even if you’ve turned other emails off.',
+    }),
+    attachments: [logoAttachment()],
+  };
+}
+
+// ---------------------------------------------------------------- password reset
+
+/** The reset link. A security email, so Sathi stays quiet. */
+export function resetEmail({ url, minutes }) {
+  const subject = 'Reset your Yatri Sathi password';
+  const preheader = `The link works for ${minutes} minutes.`;
+  const content =
+    eyebrow('Password') +
+    heading('Choose a new password') +
+    para(`Use the button below. The link works for ${minutes} minutes.`) +
+    solidButton('Choose a new password', url) +
+    small('Didn’t ask for this? Ignore this email. Your password stays the same.', 24);
+  const text = [
+    'Choose a new password',
+    '',
+    `Open this link to choose a new password. It works for ${minutes} minutes and only once:`,
+    url,
+    '',
+    'Didn’t ask for this? Ignore this email. Your password stays the same.',
+    '',
+    'Yatri Sathi · Kathmandu, Nepal',
+  ].join('\n');
+  return {
+    subject,
+    text,
+    html: layout({
+      subject,
+      preheader,
+      content,
+      why: 'We send security emails even if you’ve turned other emails off.',
+    }),
+    attachments: [logoAttachment()],
+  };
+}
+
+/** Sent after a reset, so the owner notices if it wasn't them. */
+export function passwordChangedEmail({ changedAt = new Date(), device, resetUrl }) {
+  const subject = 'Your password was changed';
+  const preheader = 'We signed you out on every other device.';
+  const when = formatNepalTime(changedAt);
+  const rows = [['When', when]];
+  if (device) rows.push(['Browser', escapeHtml(device)]);
+  const content =
+    eyebrow('Security') +
+    heading('Your password was changed') +
+    facts(rows) +
+    para('We signed you out on every other device.', 16) +
+    dangerCallout(
+      'Wasn’t you?',
+      'Choose a new password straight away. The reset link goes only to this email address.',
+    ) +
+    solidButton('Reset my password', resetUrl, C.ink);
+  const text = [
+    'Your password was changed',
+    '',
+    `When: ${when}`,
+    device ? `Browser: ${device}` : '',
+    '',
+    'We signed you out on every other device.',
+    '',
+    'Wasn’t you? Choose a new password straight away. The reset link goes only to this email address.',
+    resetUrl,
     '',
     'Yatri Sathi · Kathmandu, Nepal',
   ]

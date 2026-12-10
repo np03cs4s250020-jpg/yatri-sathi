@@ -22,6 +22,10 @@ export async function requireAuth(req, res, next) {
   try {
     const user = await User.findById(payload.sub);
     if (!user) return res.status(401).json({ error: 'Please log in to continue' });
+    // Signed out everywhere (for example after a password reset): older cookies stop working.
+    if ((payload.sv ?? 0) !== (user.sessionVersion ?? 0)) {
+      return res.status(401).json({ error: 'Your session has expired. Please log in again.' });
+    }
     if (user.isSuspended) {
       return res
         .status(403)

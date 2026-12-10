@@ -5,11 +5,13 @@ import Layout from './components/layout/Layout.jsx';
 import SettingsLayout from './components/layout/SettingsLayout.jsx';
 import SideShell from './components/layout/SideShell.jsx';
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx';
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import HostDashboardPage from './pages/HostDashboardPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import SecurityPage from './pages/SecurityPage.jsx';
 import TravellerHomePage from './pages/TravellerHomePage.jsx';
 import TwoStepPage from './pages/TwoStepPage.jsx';
@@ -24,6 +26,8 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/verify" element={<TwoStepPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
 
           {/* Traveller pages: white header and footer */}
           <Route element={<Layout />}>

@@ -17,6 +17,7 @@ erDiagram
     USER ||--o{ PAYOUT : "receives (host)"
     USER ||--o{ REPORT : files
     USER ||--o{ AUTH_CHALLENGE : "signs in with"
+    USER ||--o{ PASSWORD_RESET : "resets with"
     LISTING ||--o{ SLOT : has
     LISTING ||--o{ BOOKING : "is booked in"
     LISTING ||--o{ REVIEW : receives
@@ -45,8 +46,16 @@ erDiagram
         string[] regions "guides: trekking regions"
         object verification "status, licenceNo, licenceExpiry, idDocKey (private), licenceDocKey (private), reviewedBy, reviewedAt"
         boolean isSuspended
+        number sessionVersion "bumped on password reset: older sessions stop working"
         boolean emailVerified
         object twoStep "enabled, method (email|totp), totpSecret (private, encrypted), backupCodes (private, hashed), trustVersion"
+    }
+    PASSWORD_RESET {
+        ObjectId _id PK
+        ObjectId user FK
+        string tokenHash UK "private, HMAC of the emailed token"
+        date usedAt "single use"
+        date expiresAt "TTL: removed after 30 minutes"
     }
     AUTH_CHALLENGE {
         ObjectId _id PK
@@ -193,6 +202,7 @@ All collections also have `createdAt` and `updatedAt` timestamps.
 | `User.twoStep.totpSecret`         | Never returned; encrypted with AES-256-GCM                                 | `select: false` + removed in `toJSON`                                      |
 | `User.twoStep.backupCodes`        | Never returned; only HMAC hashes are stored                                | `select: false` + removed in `toJSON`                                      |
 | `AuthChallenge.codeHash`          | Never returned; the emailed code is only stored as an HMAC hash            | Not part of any response; documents expire after 30 minutes (TTL index)    |
+| `PasswordReset.tokenHash`         | Never returned; the emailed reset token is only stored as an HMAC hash     | Not part of any response; documents expire after 30 minutes (TTL index)    |
 | `Listing.location.directions`     | Only shown to a traveller with a paid booking (`paid_held` or later)       | `select: false` + removed in `toJSON`; the booking controller adds it back |
 | `Listing.location.point`          | Public endpoints return the approximate area only; exact pin after payment | Rounded/omitted in the public listing controller                           |
 | `Booking.amount`                  | Never accepted from the client                                             | Computed on the server from slot price × guests                            |
@@ -208,6 +218,7 @@ document is sent as JSON. Tests in `server/tests/models.test.js` check this.
 | User          | `email` (unique)                                   | Login, duplicate-email check                |
 | User          | `role` + `verification.status`                     | Admin verification queue                    |
 | AuthChallenge | `user`; `expiresAt` (TTL)                          | Pending sign-in codes, removed after 30 min |
+| PasswordReset | `tokenHash` (unique); `user`; `expiresAt` (TTL)    | Reset links, removed after 30 min           |
 | Listing       | text: `title`, `description`, `category`           | Keyword search                              |
 | Listing       | `location.point` (2dsphere)                        | Map pins / nearby search                    |
 | Listing       | `status` + `type` + `category`                     | Search filters                              |
