@@ -2,6 +2,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth.js';
 import { roleHome } from '../../auth/roles.js';
 import { Wordmark } from '../brand/index.js';
+import Avatar from '../ui/Avatar.jsx';
 import Button from '../ui/Button.jsx';
 import ButtonLink from '../ui/ButtonLink.jsx';
 
@@ -66,12 +67,7 @@ export default function SiteHeader({ overlay = false }) {
                 to={roleHome(user.role)}
                 className="flex min-h-11 items-center gap-2 rounded-full bg-mist py-1 pr-4 pl-1 font-semibold text-midnight no-underline"
               >
-                <span
-                  aria-hidden="true"
-                  className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-glacier text-sm text-white"
-                >
-                  {user.name?.[0]?.toUpperCase()}
-                </span>
+                <Avatar user={user} size={34} />
                 {user.name}
               </NavLink>
               <Button variant="ghost" size="sm" onClick={handleLogout}>

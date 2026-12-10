@@ -1,4 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import { matchedData } from 'express-validator';
+import { BAD_TYPE } from '../middleware/upload.middleware.js';
+import User from '../models/User.js';
+import { sniffImageType, toAvatar } from '../services/image.service.js';
+import { storage } from '../services/storage.service.js';
 import { publicUser } from './auth.controller.js';
 
 const PROFILE_FIELDS = ['name', 'country', 'languages', 'bio'];
@@ -53,4 +58,52 @@ export function updateById(req, res, next) {
     return res.status(403).json({ error: 'You can only edit your own profile' });
   }
   return updateMe(req, res, next);
+}
+
+/** Deletes a stored photo; a failure is logged, never shown, since the new photo is already saved. */
+async function deleteQuietly(key) {
+  if (!key) return;
+  try {
+    await storage().deletePublic(key);
+  } catch (err) {
+    console.error(`Could not delete old photo ${key}:`, err.message);
+  }
+}
+
+/** PUT /api/users/me/avatar — multipart field `photo`: JPG, PNG or WebP up to 5 MB. */
+export async function uploadAvatar(req, res, next) {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'Choose a photo to upload' });
+    if (!sniffImageType(req.file.buffer)) return res.status(400).json({ error: BAD_TYPE });
+
+    const webp = await toAvatar(req.file.buffer);
+    const key = `avatars/${req.user.id}/${randomBytes(12).toString('hex')}.webp`;
+    const url = await storage().putPublic(key, webp, 'image/webp');
+
+    const user = await User.findById(req.user._id).select('+avatarKey');
+    const oldKey = user.avatarKey;
+    user.avatarUrl = url;
+    user.avatarKey = key;
+    await user.save();
+    await deleteQuietly(oldKey);
+    return res.json({ user: publicUser(user) });
+  } catch (err) {
+    if (err.status === 400) return res.status(400).json({ error: err.message });
+    return next(err);
+  }
+}
+
+/** DELETE /api/users/me/avatar — back to the initial. */
+export async function removeAvatar(req, res, next) {
+  try {
+    const user = await User.findById(req.user._id).select('+avatarKey');
+    const oldKey = user.avatarKey;
+    user.avatarUrl = undefined;
+    user.avatarKey = undefined;
+    await user.save();
+    await deleteQuietly(oldKey);
+    return res.json({ user: publicUser(user) });
+  } catch (err) {
+    return next(err);
+  }
 }

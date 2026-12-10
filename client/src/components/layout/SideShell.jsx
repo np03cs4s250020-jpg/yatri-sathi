@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth.js';
 import { ROLE_LABELS } from '../../auth/roles.js';
 import { Sathi } from '../brand/index.js';
+import Avatar from '../ui/Avatar.jsx';
 import Icon from '../ui/Icon.jsx';
 
 // Menus from the host & guide and admin designs. Only pages that exist are listed;
@@ -62,12 +63,7 @@ export default function SideShell({ area }) {
           ))}
         </nav>
         <div className="mt-auto flex items-center gap-3 border-t border-midnight-2 px-2 pt-3">
-          <span
-            aria-hidden="true"
-            className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-slate font-semibold"
-          >
-            {user?.name?.[0]?.toUpperCase()}
-          </span>
+          <Avatar user={user} size={36} tone="slate" />
           <span className="flex min-w-0 flex-1 flex-col text-sm leading-tight">
             <b className="truncate">{user?.name}</b>
             <span className="text-[13px] text-on-dark-muted">{ROLE_LABELS[user?.role]}</span>

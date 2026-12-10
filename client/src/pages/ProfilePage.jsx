@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/useAuth.js';
 import { ROLE_LABELS } from '../auth/roles.js';
-import { Alert, Button, Icon, Input } from '../components/ui/index.js';
+import PhotoControls from '../components/profile/PhotoControls.jsx';
+import { Alert, Avatar, Button, Icon, Input } from '../components/ui/index.js';
 import api from '../lib/api.js';
 import { formError } from '../lib/errors.js';
 import { BIO_MAX, TREK_REGIONS } from '../lib/profile.js';
@@ -149,12 +150,7 @@ export default function ProfilePage({ inShell = false }) {
       )}
 
       <div className="flex items-center gap-6 pb-7">
-        <span
-          aria-hidden="true"
-          className="flex h-24 w-24 flex-none items-center justify-center rounded-full bg-glacier font-display text-[38px] font-semibold text-white"
-        >
-          {user.name?.[0]?.toUpperCase()}
-        </span>
+        <Avatar user={user} size={96} className="self-start font-display" />
         <div className="flex min-w-0 flex-col gap-1">
           {inShell ? (
             <b className="font-display text-[26px] leading-tight font-semibold">{user.name}</b>
@@ -164,6 +160,9 @@ export default function ProfilePage({ inShell = false }) {
             </h2>
           )}
           <span className="text-sm text-slate">{subtitle}</span>
+          <div className="pt-2">
+            <PhotoControls />
+          </div>
         </div>
       </div>
 

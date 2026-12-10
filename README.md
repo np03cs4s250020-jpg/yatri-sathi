@@ -170,6 +170,12 @@ The session is a JWT in an HTTP-only, Secure, SameSite cookie. Protected endpoin
 - Hosts, guides and admins without two-step get `403 { code: "TWO_STEP_SETUP_REQUIRED" }` from role-protected endpoints, and the app sends them to **Sign-in and security** first.
 - Email goes through SMTP when `SMTP_HOST` is set. In development without SMTP, the email (with the code) is printed in the API console.
 
+### Profile photos
+
+- `PUT /api/users/me/avatar` takes one `photo` (JPG, PNG or WebP, up to 5 MB) and `DELETE /api/users/me/avatar` removes it.
+- The file's real bytes are checked, not just its name or content type. Every photo is re-encoded as a 512 px square WebP, which also removes EXIF data such as the GPS location phones add.
+- `STORAGE_DRIVER=local` (the default) keeps photos in `server/uploads/` (git-ignored), served at `/uploads`. `STORAGE_DRIVER=s3` puts them in `S3_PUBLIC_BUCKET`, optionally served through `S3_PUBLIC_URL` (for example CloudFront). A replaced or removed photo is deleted.
+
 ## Design system
 
 Colours and fonts are Tailwind tokens defined in `client/src/index.css` (Tailwind's default palette is switched off), so you write `bg-midnight`, `bg-laliguras`, `bg-marigold`, `bg-mist`, `text-slate`, `text-glacier`, `font-display` and so on. Fonts are Bricolage Grotesque (headings), Geist (text) and Anek Devanagari (Nepali). Sathi, the logo, is in `client/src/components/brand/`; base components live in `client/src/components/ui/`. They use real buttons and labels, 44px touch targets and a visible marigold focus outline, and a test checks that every text/background colour pair meets the WCAG AA 4.5:1 contrast ratio. Photos are temporary images from Wikimedia Commons (CC BY-SA), credited in the footer.
