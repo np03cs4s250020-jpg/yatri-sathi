@@ -100,6 +100,7 @@ describe('PATCH /api/users/me (US-014)', () => {
         role: 'admin',
         email: 'new@example.com',
         verification: { status: 'approved' },
+        area: 'Thamel',
         bio: 'ok',
       });
     expect(res.status).toBe(200);
@@ -107,6 +108,7 @@ describe('PATCH /api/users/me (US-014)', () => {
     expect(saved.role).toBe('traveller');
     expect(saved.email).toBe(user.email);
     expect(saved.verification.status).toBe('none');
+    expect(saved.area).toBeUndefined();
   });
 
   it('never returns private fields', async () => {
@@ -137,5 +139,90 @@ describe('PATCH /api/users/:id', () => {
       .send({ bio: 'Mine' });
     expect(res.status).toBe(200);
     expect(res.body.user.bio).toBe('Mine');
+  });
+});
+
+describe('PATCH /api/users/me/host-profile (US-015)', () => {
+  it('saves a host profile: bio, languages, area and experience', async () => {
+    const { cookie } = await signedIn('host');
+    const res = await request(app)
+      .patch('/api/users/me/host-profile')
+      .set('Cookie', cookie)
+      .send({
+        bio: 'I grew up in a Gurung village above Pokhara.',
+        languages: ['Gurung', 'Nepali', 'English'],
+        area: 'Pokhara, Lakeside',
+        experienceYears: '3',
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({
+      bio: 'I grew up in a Gurung village above Pokhara.',
+      languages: ['Gurung', 'Nepali', 'English'],
+      area: 'Pokhara, Lakeside',
+      experienceYears: 3,
+    });
+  });
+
+  it('lets a guide add trekking regions', async () => {
+    const { cookie } = await signedIn('guide');
+    const res = await request(app)
+      .patch('/api/users/me/host-profile')
+      .set('Cookie', cookie)
+      .send({
+        area: 'Kathmandu',
+        experienceYears: 12,
+        regions: ['Everest', 'Langtang', 'Everest'],
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.user.regions).toEqual(['Everest', 'Langtang']);
+  });
+
+  it('rejects a region that is not on the list', async () => {
+    const { cookie } = await signedIn('guide');
+    const res = await request(app)
+      .patch('/api/users/me/host-profile')
+      .set('Cookie', cookie)
+      .send({ regions: ['Atlantis'] });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Choose regions from the list');
+  });
+
+  it('does not let a cultural host add trekking regions', async () => {
+    const { cookie } = await signedIn('host');
+    const res = await request(app)
+      .patch('/api/users/me/host-profile')
+      .set('Cookie', cookie)
+      .send({ regions: ['Everest'] });
+    expect(res.status).toBe(400);
+    expect(res.body.fields.regions).toBeDefined();
+  });
+
+  it.each([-1, 61, 2.5, 'lots'])('rejects %p years of experience', async (years) => {
+    const { cookie } = await signedIn('host');
+    const res = await request(app)
+      .patch('/api/users/me/host-profile')
+      .set('Cookie', cookie)
+      .send({ experienceYears: years });
+    expect(res.status).toBe(400);
+    expect(res.body.fields.experienceYears).toBeDefined();
+  });
+
+  it('clears years of experience when sent null', async () => {
+    const { user, cookie } = await signedIn('host', { experienceYears: 4 });
+    const res = await request(app)
+      .patch('/api/users/me/host-profile')
+      .set('Cookie', cookie)
+      .send({ experienceYears: null });
+    expect(res.status).toBe(200);
+    expect((await User.findById(user._id)).experienceYears).toBeUndefined();
+  });
+
+  it.each(['traveller', 'admin'])('denies a %s (403)', async (role) => {
+    const { cookie } = await signedIn(role);
+    const res = await request(app)
+      .patch('/api/users/me/host-profile')
+      .set('Cookie', cookie)
+      .send({ area: 'Thamel' });
+    expect(res.status).toBe(403);
   });
 });

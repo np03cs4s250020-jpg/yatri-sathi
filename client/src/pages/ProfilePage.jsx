@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/useAuth.js';
 import { ROLE_LABELS } from '../auth/roles.js';
-import { Alert, Button, Input } from '../components/ui/index.js';
+import { Alert, Button, Icon, Input } from '../components/ui/index.js';
 import api from '../lib/api.js';
 import { formError } from '../lib/errors.js';
-import { BIO_MAX } from '../lib/profile.js';
+import { BIO_MAX, TREK_REGIONS } from '../lib/profile.js';
+
+const isHostRole = (role) => role === 'host' || role === 'guide';
 
 function formFrom(user) {
   return {
@@ -12,6 +14,9 @@ function formFrom(user) {
     country: user?.country ?? '',
     languages: (user?.languages ?? []).join(', '),
     bio: user?.bio ?? '',
+    area: user?.area ?? '',
+    experienceYears: user?.experienceYears ?? '',
+    regions: user?.regions ?? [],
   };
 }
 
@@ -30,6 +35,9 @@ function check(form) {
   if (form.bio.trim().length > BIO_MAX)
     fields.bio = `Keep your bio to ${BIO_MAX} characters or fewer`;
   if (splitLanguages(form.languages).length > 10) fields.languages = 'Add up to 10 languages';
+  const years = String(form.experienceYears).trim();
+  if (years && !(/^\d+$/.test(years) && Number(years) <= 60))
+    fields.experienceYears = 'Years of experience must be a whole number from 0 to 60';
   return fields;
 }
 
@@ -50,14 +58,17 @@ function joined(createdAt) {
 
 /**
  * Settings › Profile. Travellers edit name, country, languages and a line for hosts (US-014).
+ * Hosts and guides also set their area and years of experience; guides pick trekking regions (US-015).
  */
-export default function ProfilePage() {
+export default function ProfilePage({ inShell = false }) {
   const { user, setUser } = useAuth();
   const [form, setForm] = useState(() => formFrom(user));
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
 
+  const host = isHostRole(user.role);
+  const guide = user.role === 'guide';
   const bioLength = form.bio.trim().length;
 
   const update = (field) => (e) => {
@@ -65,6 +76,16 @@ export default function ProfilePage() {
     setErrors((errs) => ({ ...errs, [field]: undefined }));
     setMessage(null);
   };
+
+  function toggleRegion(region) {
+    setForm((f) => ({
+      ...f,
+      regions: f.regions.includes(region)
+        ? f.regions.filter((r) => r !== region)
+        : [...f.regions, region],
+    }));
+    setMessage(null);
+  }
 
   function cancel() {
     setForm(formFrom(user));
@@ -87,9 +108,17 @@ export default function ProfilePage() {
       languages: splitLanguages(form.languages),
       bio: form.bio.trim(),
     };
+    if (host) {
+      body.area = form.area.trim();
+      const years = String(form.experienceYears).trim();
+      body.experienceYears = years === '' ? null : Number(years);
+      if (guide) body.regions = form.regions;
+    }
+
     setSaving(true);
     try {
-      const { data } = await api.patch('/users/me', body);
+      const url = host ? '/users/me/host-profile' : '/users/me';
+      const { data } = await api.patch(url, body);
       setUser(data.user);
       setForm(formFrom(data.user));
       setMessage({ tone: 'success', text: 'Your profile is saved.' });
@@ -107,7 +136,18 @@ export default function ProfilePage() {
     .join(' · ');
 
   return (
-    <div className="flex flex-col">
+    <div className={inShell ? 'flex max-w-[720px] flex-col' : 'flex flex-col'}>
+      {inShell && (
+        <div className="flex flex-col gap-2 pb-8">
+          <span className="text-[13px] font-semibold tracking-[0.1em] text-slate uppercase">
+            Settings
+          </span>
+          <h1 className="m-0 text-[clamp(30px,3vw,44px)] leading-[1.05] font-semibold">
+            Your profile
+          </h1>
+        </div>
+      )}
+
       <div className="flex items-center gap-6 pb-7">
         <span
           aria-hidden="true"
@@ -116,7 +156,13 @@ export default function ProfilePage() {
           {user.name?.[0]?.toUpperCase()}
         </span>
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="m-0 font-display text-[26px] leading-tight font-semibold">{user.name}</h2>
+          {inShell ? (
+            <b className="font-display text-[26px] leading-tight font-semibold">{user.name}</b>
+          ) : (
+            <h2 className="m-0 font-display text-[26px] leading-tight font-semibold">
+              {user.name}
+            </h2>
+          )}
           <span className="text-sm text-slate">{subtitle}</span>
         </div>
       </div>
@@ -168,8 +214,10 @@ export default function ProfilePage() {
           </div>
           <Input
             as="textarea"
-            rows={3}
-            label="A line for hosts"
+            rows={host ? 5 : 3}
+            label={
+              guide ? 'About you as a guide' : host ? 'About you and your home' : 'A line for hosts'
+            }
             name="bio"
             value={form.bio}
             onChange={update('bio')}
@@ -183,10 +231,81 @@ export default function ProfilePage() {
                 {bioLength} / {BIO_MAX}
               </span>
             }
-            hint="Hosts see this when you send a request."
+            hint={
+              guide
+                ? 'Travellers see this on your profile. How you started guiding, and what you love about the trails.'
+                : host
+                  ? 'Travellers see this on your profile. Who lives with you, and what you love sharing.'
+                  : 'Hosts see this when you send a request.'
+            }
             error={errors.bio}
           />
         </section>
+
+        {host && (
+          <section
+            aria-labelledby="work-h"
+            className="flex flex-col gap-4 border-t border-line py-7"
+          >
+            <h2 id="work-h" className="m-0 font-display text-xl leading-tight font-semibold">
+              {guide ? 'Your guiding' : 'Your hosting'}
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Area"
+                name="area"
+                maxLength={80}
+                value={form.area}
+                onChange={update('area')}
+                hint="Like “Pokhara, Lakeside”. Never your address."
+                error={errors.area}
+              />
+              <Input
+                label={guide ? 'Years guiding' : 'Years hosting'}
+                name="experienceYears"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={60}
+                value={form.experienceYears}
+                onChange={update('experienceYears')}
+                error={errors.experienceYears}
+              />
+            </div>
+            {guide && (
+              <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
+                <legend className="mb-3 p-0 font-semibold text-midnight">Trekking regions</legend>
+                <div className="flex flex-wrap gap-2">
+                  {TREK_REGIONS.map((region) => {
+                    const on = form.regions.includes(region);
+                    return (
+                      <button
+                        key={region}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleRegion(region)}
+                        className={[
+                          'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] px-4 text-[15px] font-semibold',
+                          on
+                            ? 'border-midnight bg-midnight text-white'
+                            : 'border-line-strong bg-white text-midnight hover:bg-mist',
+                        ].join(' ')}
+                      >
+                        {on && <Icon name="check" size={16} strokeWidth={2.6} />}
+                        {region}
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.regions && (
+                  <p role="alert" className="m-0 text-sm font-semibold text-error">
+                    {errors.regions}
+                  </p>
+                )}
+              </fieldset>
+            )}
+          </section>
+        )}
 
         {message && (
           <Alert tone={message.tone} className="mb-4">

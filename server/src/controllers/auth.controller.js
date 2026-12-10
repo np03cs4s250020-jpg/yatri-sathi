@@ -10,8 +10,21 @@ import {
 import { challengeInfo, needsSecondStep, startChallenge } from '../services/twoStep.service.js';
 
 export function publicUser(user) {
-  const { _id, name, email, role, country, avatarUrl, languages, bio, verification, createdAt } =
-    user.toJSON();
+  const {
+    _id,
+    name,
+    email,
+    role,
+    country,
+    avatarUrl,
+    languages,
+    bio,
+    area,
+    experienceYears,
+    regions,
+    verification,
+    createdAt,
+  } = user.toJSON();
   return {
     id: String(_id),
     name,
@@ -21,6 +34,9 @@ export function publicUser(user) {
     avatarUrl,
     languages,
     bio,
+    area,
+    experienceYears,
+    regions,
     verificationStatus: verification?.status ?? 'none',
     emailVerified: Boolean(user.emailVerified),
     twoStep: {
