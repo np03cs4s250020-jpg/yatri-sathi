@@ -21,7 +21,7 @@ export function buttonClasses({
   className = '',
 } = {}) {
   return [
-    'inline-flex min-w-11 items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap no-underline transition-colors',
+    'inline-flex min-w-11 items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap no-underline transition-[color,background-color,box-shadow,transform] duration-200 active:scale-[0.97] disabled:active:scale-100',
     'cursor-pointer disabled:cursor-not-allowed disabled:opacity-50',
     VARIANTS[variant] ?? VARIANTS.primary,
     SIZES[size] ?? SIZES.md,
