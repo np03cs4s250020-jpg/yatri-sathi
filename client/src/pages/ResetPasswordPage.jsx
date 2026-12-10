@@ -6,7 +6,12 @@ import AuthLayout from '../components/auth/AuthLayout.jsx';
 import { Alert, Button, ButtonLink, Icon, Input } from '../components/ui/index.js';
 import api from '../lib/api.js';
 import { formError } from '../lib/errors.js';
-import { PASSWORD_RULES, passwordStrength, STRENGTH_LABELS } from '../lib/password.js';
+import {
+  PASSWORD_RULES,
+  passwordProblem,
+  passwordStrength,
+  STRENGTH_LABELS,
+} from '../lib/password.js';
 
 /** The token is after "#" in the emailed link, so it never reaches a server log. */
 function readToken() {
@@ -51,8 +56,8 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setMessage('');
     const fields = {};
-    const broken = PASSWORD_RULES.find((r) => !r.test(password));
-    if (broken) fields.password = `Your password needs: ${broken.label.toLowerCase()}`;
+    const problem = passwordProblem(password);
+    if (problem) fields.password = problem;
     if (!again) fields.again = 'Please type your password again';
     else if (again !== password) fields.again = 'Passwords do not match';
     setErrors(fields);

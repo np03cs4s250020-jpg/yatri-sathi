@@ -64,9 +64,10 @@ describe('POST /api/auth/register (traveller)', () => {
   it.each([
     ['email', { email: 'not-an-email' }, 'Please enter a valid email address'],
     ['password', { password: 'short' }, 'Password must be at least 8 characters'],
+    ['password', { password: 'no-numbers-here' }, 'Include at least one number'],
     ['name', { name: '   ' }, 'Please enter your name'],
     ['country', { country: '' }, 'Please enter your country'],
-  ])('returns 400 with a message for the %s field', async (field, override, message) => {
+  ])('returns 400 with a message for the %s field (%j)', async (field, override, message) => {
     const res = await request(app)
       .post('/api/auth/register')
       .send({ ...validTraveller, ...override });

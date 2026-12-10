@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth.js';
 import { formError } from '../lib/errors.js';
+import { passwordProblem } from '../lib/password.js';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import AuthTabs from '../components/auth/AuthTabs.jsx';
 import MethodChoice from '../components/auth/MethodChoice.jsx';
@@ -29,7 +30,8 @@ function checkForm(form) {
   if (!form.name.trim()) fields.name = 'Please enter your name';
   if (!/^\S+@\S+\.\S+$/.test(form.email.trim()))
     fields.email = 'Please enter a valid email address';
-  if (form.password.length < 8) fields.password = 'Password must be at least 8 characters';
+  const problem = passwordProblem(form.password);
+  if (problem) fields.password = problem;
   if (!form.confirmPassword) fields.confirmPassword = 'Please type your password again';
   else if (form.confirmPassword !== form.password)
     fields.confirmPassword = 'Passwords do not match';
@@ -134,7 +136,7 @@ export default function RegisterPage() {
           name="password"
           type="password"
           autoComplete="new-password"
-          hint="At least 8 characters."
+          hint="At least 8 characters, with a number."
           required
           value={form.password}
           onChange={update('password')}
