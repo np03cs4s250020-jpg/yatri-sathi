@@ -170,6 +170,12 @@ The session is a JWT in an HTTP-only, Secure, SameSite cookie. Protected endpoin
 - Hosts, guides and admins without two-step get `403 { code: "TWO_STEP_SETUP_REQUIRED" }` from role-protected endpoints, and the app sends them to **Sign-in and security** first.
 - Email goes through SMTP when `SMTP_HOST` is set. In development without SMTP, the email (with the code) is printed in the API console.
 
+### Password reset
+
+- **Forgot it?** on the sign-in page leads to `/forgot-password`. `POST /api/auth/forgot-password` always gives the same answer, sent before any lookup, so it never shows whether an account exists. At most one link per person every 30 seconds; requests are also rate-limited per IP address.
+- The emailed link is `/reset-password#token=…`. The token is random (256 bits), only its hash is stored, it works for 30 minutes and once, and only the newest link works. Being after `#`, it never reaches a server log or a `Referer` header.
+- Saving a new password (at least 8 characters with a number, not the current one) signs the account out on every other device and turns off trusted devices, then signs in. Accounts with two-step sign-in still enter their code. A "Your password was changed" email follows.
+
 ### Profile photos
 
 - `PUT /api/users/me/avatar` takes one `photo` (JPG, PNG or WebP, up to 5 MB) and `DELETE /api/users/me/avatar` removes it.

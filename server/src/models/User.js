@@ -71,6 +71,8 @@ const userSchema = new mongoose.Schema(
     regions: [{ type: String, enum: TREK_REGIONS }], // guides only
     verification: { type: verificationSchema, default: () => ({}) },
     isSuspended: { type: Boolean, default: false },
+    // Bumped when the password is reset, so every older session cookie stops working.
+    sessionVersion: { type: Number, default: 0 },
     twoStep: { type: twoStepSchema, default: () => ({}) },
   },
   { timestamps: true },

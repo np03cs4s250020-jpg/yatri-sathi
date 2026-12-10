@@ -65,3 +65,34 @@ export const confirmSetupRules = [
 export const passwordRules = [
   body('password').isString().notEmpty().withMessage('Enter your password'),
 ];
+
+export const forgotPasswordRules = [
+  body('email')
+    .isString()
+    .withMessage('Please enter a valid email address')
+    .trim()
+    .isEmail()
+    .withMessage('Please enter a valid email address')
+    .normalizeEmail({ gmail_remove_dots: false }),
+];
+
+const tokenRule = body('token')
+  .isString()
+  .withMessage('This link is not complete. Open it again from the email.')
+  .isLength({ min: 20, max: 100 })
+  .withMessage('This link is not complete. Open it again from the email.');
+
+export const resetCheckRules = [tokenRule];
+
+export const resetPasswordRules = [
+  tokenRule,
+  body('password')
+    .isString()
+    .withMessage('Password must be at least 8 characters')
+    .isLength({ min: 8 })
+    .withMessage('Password must be at least 8 characters')
+    .isLength({ max: 128 })
+    .withMessage('Password must be 128 characters or fewer')
+    .matches(/\d/)
+    .withMessage('Include at least one number'),
+];

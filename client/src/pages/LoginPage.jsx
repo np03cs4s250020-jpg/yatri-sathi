@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth.js';
 import { roleHome } from '../auth/roles.js';
 import { formError } from '../lib/errors.js';
@@ -76,6 +76,15 @@ export default function LoginPage() {
           type="password"
           autoComplete="current-password"
           required
+          labelExtra={
+            <Link
+              to="/forgot-password"
+              state={{ email: email.trim() }}
+              className="link -my-3 inline-flex min-h-11 items-center text-[13px]"
+            >
+              Forgot it?
+            </Link>
+          }
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={errors.password}
