@@ -180,7 +180,7 @@ The session is a JWT in an HTTP-only, Secure, SameSite cookie. Protected endpoin
 
 - `PUT /api/users/me/avatar` takes one `photo` (JPG, PNG or WebP, up to 5 MB) and `DELETE /api/users/me/avatar` removes it.
 - The file's real bytes are checked, not just its name or content type. Every photo is re-encoded as a 512 px square WebP, which also removes EXIF data such as the GPS location phones add.
-- `STORAGE_DRIVER=local` (the default) keeps photos in `server/uploads/` (git-ignored), served at `/uploads`. `STORAGE_DRIVER=s3` puts them in `S3_PUBLIC_BUCKET`, optionally served through `S3_PUBLIC_URL` (for example CloudFront). A replaced or removed photo is deleted.
+- `STORAGE_DRIVER=local` (the default) keeps photos in `server/uploads/` (git-ignored), served at `/uploads`. `STORAGE_DRIVER=s3` puts them in `S3_PUBLIC_BUCKET`, optionally served through `S3_PUBLIC_URL` (for example CloudFront). `STORAGE_DRIVER=cloudinary` uploads them to Cloudinary using `CLOUDINARY_URL`, under `CLOUDINARY_FOLDER`. A replaced or removed photo is deleted.
 
 ## Design system
 

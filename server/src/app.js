@@ -22,8 +22,8 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
-  // Photos stored on this server (STORAGE_DRIVER=local). With S3 they are served from the bucket.
-  if (process.env.STORAGE_DRIVER !== 's3') {
+  // Photos stored on this server (STORAGE_DRIVER=local). S3 and Cloudinary serve their own URLs.
+  if ((process.env.STORAGE_DRIVER || 'local') === 'local') {
     app.use(
       UPLOADS_ROUTE,
       express.static(UPLOADS_DIR, {
