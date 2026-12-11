@@ -1,7 +1,8 @@
 // Email layout and templates that display reliably in Gmail, Outlook, Apple Mail and phone apps:
 // tables and inline styles only (no flexbox, grid, SVG or background images), 600px wide and
 // fluid below that, 48px buttons, and a plain-text version of every email.
-// The Sathi logo is sent as an inline attachment (cid:), so nothing has to be hosted.
+// The Sathi logo is sent as an inline attachment (cid:). The Brevo sender links the same file
+// from /email-assets instead, because Brevo can't send cid: images.
 
 import { fileURLToPath } from 'node:url';
 
@@ -166,7 +167,13 @@ ${footer}
 </html>`;
 }
 
-const logoAttachment = () => ({ filename: 'sathi.png', path: LOGO_PATH, cid: LOGO_CID });
+// publicName: the same file under /email-assets, for senders that can't show cid: images.
+const logoAttachment = () => ({
+  filename: 'sathi.png',
+  path: LOGO_PATH,
+  cid: LOGO_CID,
+  publicName: 'sathi-logo.png',
+});
 
 // ---------------------------------------------------------------- helpers for the details
 

@@ -144,7 +144,7 @@ Open http://localhost:5173. The home page shows **API: connected** when the fron
 
 1. In MongoDB Atlas, open **Network Access** and allow `0.0.0.0/0`. Render's free plan has no fixed IP address.
 2. In Render, choose **New → Blueprint** and pick this repository. Render reads `render.yaml`.
-3. Fill in the values it asks for: `MONGODB_URI`, `CLOUDINARY_URL`, the `SMTP_*` settings, `MAIL_FROM`, and `CLIENT_URL` (the service's own `https://….onrender.com` address). Render generates `JWT_SECRET` and `TWO_STEP_SECRET`.
+3. Fill in the values it asks for: `MONGODB_URI`, `CLOUDINARY_URL`, `BREVO_API_KEY`, and `CLIENT_URL` (the service's own `https://….onrender.com` address). Render generates `JWT_SECRET` and `TWO_STEP_SECRET`.
 4. Create the admin account by running `npm run seed:admin` locally, with `MONGODB_URI` pointing at the same database.
 
 Every push to `main` redeploys. A free service sleeps after 15 minutes without traffic, and the first visit after that takes about a minute.
@@ -179,7 +179,7 @@ The session is a JWT in an HTTP-only, Secure, SameSite cookie. Protected endpoin
 - Emailed codes are hashed, single-use and last 10 minutes. After 5 wrong codes the code stops working for 15 minutes (or until a new one is sent), and the lock is logged. A new code can be sent every 30 seconds.
 - **Trust this device for 30 days** sets a signed HTTP-only cookie; changing two-step settings makes every trusted device ask again.
 - Hosts, guides and admins without two-step get `403 { code: "TWO_STEP_SETUP_REQUIRED" }` from role-protected endpoints, and the app sends them to **Sign-in and security** first.
-- Email goes through SMTP when `SMTP_HOST` is set. In development without SMTP, the email (with the code) is printed in the API console.
+- Email is sent from `yatrisathi.app@gmail.com`. `EMAIL_DRIVER=brevo` sends it through Brevo's HTTPS API (`BREVO_API_KEY`), which works on hosts that block SMTP ports. `EMAIL_DRIVER=smtp` uses any SMTP server (`SMTP_*`). In development without a driver, the email (with the code) is printed in the API console.
 
 ### Password reset
 
