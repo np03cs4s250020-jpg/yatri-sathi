@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -8,7 +10,19 @@ import userRoutes from './routes/users.routes.js';
 import { notFound, errorHandler } from './middleware/error.middleware.js';
 import { UPLOADS_DIR, UPLOADS_ROUTE } from './services/storage.service.js';
 
-export function createApp() {
+const DEFAULT_CLIENT_DIST = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../client/dist',
+);
+
+/**
+ * clientDist: folder with the React build to serve from this server, so the site and the API
+ * share one domain (the auth cookie is SameSite=Lax). Turned on with SERVE_CLIENT=true; in
+ * development Vite serves the client instead.
+ */
+export function createApp({
+  clientDist = process.env.SERVE_CLIENT === 'true' ? DEFAULT_CLIENT_DIST : null,
+} = {}) {
   const app = express();
   app.set('trust proxy', 1); // behind Nginx in production; needed for correct client IPs
   app.disable('x-powered-by');
@@ -41,8 +55,31 @@ export function createApp() {
   app.use('/api/admin', adminRoutes);
   app.use('/api/users', userRoutes);
 
+  if (clientDist) serveClient(app, clientDist);
+
   app.use(notFound);
   app.use(errorHandler);
 
   return app;
+}
+
+function serveClient(app, dir) {
+  // Vite puts hashed files in /assets, so they can be cached for good.
+  app.use(
+    '/assets',
+    express.static(path.join(dir, 'assets'), { index: false, maxAge: '365d', immutable: true }),
+  );
+  app.use(express.static(dir, { index: false, maxAge: '1h' }));
+
+  // Any other page address is a React Router route: send index.html (never cached, so a new
+  // deploy shows up straight away). API paths and missing files still get the JSON 404.
+  app.use((req, res, next) => {
+    const isPage =
+      (req.method === 'GET' || req.method === 'HEAD') &&
+      !/^\/(api|uploads)(\/|$)/.test(req.path) &&
+      !path.extname(req.path);
+    if (!isPage) return next();
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(dir, 'index.html'));
+  });
 }
