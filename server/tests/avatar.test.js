@@ -7,7 +7,13 @@ import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { createApp } from '../src/app.js';
 import { User } from '../src/models/index.js';
 import { sniffImageType, toAvatar } from '../src/services/image.service.js';
-import { localDriver, s3Driver, setStorage, UPLOADS_DIR } from '../src/services/storage.service.js';
+import {
+  cloudinaryDriver,
+  localDriver,
+  s3Driver,
+  setStorage,
+  UPLOADS_DIR,
+} from '../src/services/storage.service.js';
 import { setAuthCookie } from '../src/services/token.service.js';
 import { startTestDB, stopTestDB, clearTestDB } from './setup-db.js';
 
@@ -270,6 +276,74 @@ describe('S3 storage driver (mocked client)', () => {
   it('refuses unsafe keys', async () => {
     const driver = s3Driver({ client: { send: async () => {} }, bucket: 'b', region: 'r' });
     await expect(driver.putPublic('../etc/passwd', Buffer.from('x'))).rejects.toThrow(/Unsafe/);
+  });
+});
+
+describe('Cloudinary storage driver (mocked uploader)', () => {
+  function fakeUploader() {
+    const calls = { uploads: [], destroyed: [] };
+    return {
+      calls,
+      upload_stream(options, done) {
+        return {
+          end(body) {
+            calls.uploads.push({ options, body });
+            done(null, {
+              secure_url: `https://res.cloudinary.com/demo/image/upload/v1/${options.public_id}.webp`,
+            });
+          },
+        };
+      },
+      async destroy(publicId, options) {
+        calls.destroyed.push({ publicId, options });
+      },
+    };
+  }
+
+  it('uploads into the folder and returns the secure URL', async () => {
+    const uploader = fakeUploader();
+    const driver = cloudinaryDriver({ uploader, folder: 'ys-test' });
+    const body = Buffer.from('x');
+    const url = await driver.putPublic('avatars/abc/1.webp', body, 'image/webp');
+    expect(url).toBe('https://res.cloudinary.com/demo/image/upload/v1/ys-test/avatars/abc/1.webp');
+    expect(uploader.calls.uploads[0].options).toMatchObject({
+      public_id: 'ys-test/avatars/abc/1',
+      resource_type: 'image',
+      overwrite: false,
+    });
+    expect(uploader.calls.uploads[0].body).toBe(body);
+
+    await driver.deletePublic('avatars/abc/1.webp');
+    expect(uploader.calls.destroyed[0]).toMatchObject({
+      publicId: 'ys-test/avatars/abc/1',
+      options: { resource_type: 'image', invalidate: true },
+    });
+  });
+
+  it('passes upload errors on', async () => {
+    const uploader = {
+      upload_stream: (options, done) => ({ end: () => done(new Error('Invalid signature')) }),
+    };
+    const driver = cloudinaryDriver({ uploader });
+    await expect(driver.putPublic('avatars/a/b.webp', Buffer.from('x'))).rejects.toThrow(
+      /Invalid signature/,
+    );
+  });
+
+  it('refuses unsafe keys', async () => {
+    const driver = cloudinaryDriver({ uploader: fakeUploader() });
+    await expect(driver.putPublic('../etc/passwd', Buffer.from('x'))).rejects.toThrow(/Unsafe/);
+    await expect(driver.deletePublic('../etc/passwd')).rejects.toThrow(/Unsafe/);
+  });
+
+  it('needs CLOUDINARY_URL when no uploader is given', () => {
+    const saved = process.env.CLOUDINARY_URL;
+    delete process.env.CLOUDINARY_URL;
+    try {
+      expect(() => cloudinaryDriver()).toThrow(/CLOUDINARY_URL/);
+    } finally {
+      if (saved !== undefined) process.env.CLOUDINARY_URL = saved;
+    }
   });
 });
 

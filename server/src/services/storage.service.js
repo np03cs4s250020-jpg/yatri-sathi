@@ -2,12 +2,14 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { v2 as cloudinary } from 'cloudinary';
 
 /**
  * Where public photos (avatars, later listing photos) are stored.
  *   STORAGE_DRIVER=local (default): files go in server/uploads and are served at /uploads.
  *   STORAGE_DRIVER=s3: files go in S3_PUBLIC_BUCKET; S3_PUBLIC_URL can point at CloudFront.
- * Both drivers have the same two methods, so nothing else changes when moving to AWS.
+ *   STORAGE_DRIVER=cloudinary: files go in Cloudinary (CLOUDINARY_URL), under CLOUDINARY_FOLDER.
+ * All drivers have the same two methods, so nothing else changes when switching between them.
  */
 
 export const UPLOADS_DIR =
@@ -66,11 +68,46 @@ export function s3Driver({
   };
 }
 
+export function cloudinaryDriver({
+  uploader,
+  folder = process.env.CLOUDINARY_FOLDER || 'yatri-sathi',
+} = {}) {
+  if (!uploader) {
+    if (!process.env.CLOUDINARY_URL) throw new Error('CLOUDINARY_URL is not set');
+    cloudinary.config({ secure: true }); // reads the account and keys from CLOUDINARY_URL
+    uploader = cloudinary.uploader;
+  }
+  // Cloudinary names files without their extension: avatars/abc.webp -> <folder>/avatars/abc
+  const publicId = (key) => `${folder.replace(/\/+$/, '')}/${key.replace(/\.[a-z0-9]+$/, '')}`;
+  return {
+    async putPublic(key, body) {
+      checkKey(key);
+      return new Promise((resolve, reject) => {
+        const stream = uploader.upload_stream(
+          { public_id: publicId(key), resource_type: 'image', overwrite: false },
+          (err, result) => (err ? reject(err) : resolve(result.secure_url)),
+        );
+        stream.end(body);
+      });
+    },
+    async deletePublic(key) {
+      checkKey(key);
+      await uploader.destroy(publicId(key), { resource_type: 'image', invalidate: true });
+    },
+  };
+}
+
+const DRIVERS = { local: localDriver, s3: s3Driver, cloudinary: cloudinaryDriver };
+
 let driver;
 
 /** The configured driver (created on first use). */
 export function storage() {
-  if (!driver) driver = process.env.STORAGE_DRIVER === 's3' ? s3Driver() : localDriver();
+  if (!driver) {
+    const make = DRIVERS[process.env.STORAGE_DRIVER || 'local'];
+    if (!make) throw new Error(`Unknown STORAGE_DRIVER: ${process.env.STORAGE_DRIVER}`);
+    driver = make();
+  }
   return driver;
 }
 
