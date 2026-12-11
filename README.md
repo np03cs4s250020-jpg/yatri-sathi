@@ -138,6 +138,17 @@ Open http://localhost:5173. The home page shows **API: connected** when the fron
 | `npm run format`     | Format code with Prettier                                                                                  |
 | `npm run seed:admin` | Create the admin account from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env` (run again to reset its password) |
 
+## Deploying to Render (free)
+
+`render.yaml` describes one free web service. It builds the React client, then runs the API, and the API also serves the built client (`SERVE_CLIENT=true`). The site, the API and the auth cookie therefore share one domain.
+
+1. In MongoDB Atlas, open **Network Access** and allow `0.0.0.0/0`. Render's free plan has no fixed IP address.
+2. In Render, choose **New → Blueprint** and pick this repository. Render reads `render.yaml`.
+3. Fill in the values it asks for: `MONGODB_URI`, `CLOUDINARY_URL`, the `SMTP_*` settings, `MAIL_FROM`, and `CLIENT_URL` (the service's own `https://….onrender.com` address). Render generates `JWT_SECRET` and `TWO_STEP_SECRET`.
+4. Create the admin account by running `npm run seed:admin` locally, with `MONGODB_URI` pointing at the same database.
+
+Every push to `main` redeploys. A free service sleeps after 15 minutes without traffic, and the first visit after that takes about a minute.
+
 ## Accounts and roles
 
 Visitors can sign up as a **traveller**, **cultural host** or **trekking guide**. The **admin** account is created only with `npm run seed:admin`, never through sign-up.
