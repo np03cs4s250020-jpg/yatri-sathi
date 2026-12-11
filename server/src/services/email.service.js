@@ -7,12 +7,24 @@ import {
   signupCodeEmail,
 } from './emailTemplates.js';
 
-// Sends email through SMTP when SMTP_HOST is set (e.g. Amazon SES SMTP or a test inbox such as
-// Mailtrap). Without SMTP in development, the message is printed in the server console instead.
+// How email is sent (EMAIL_DRIVER):
+//   brevo: Brevo's HTTPS API (BREVO_API_KEY). Works on hosts that block SMTP ports, such as
+//          Render's free plan.
+//   smtp:  any SMTP server (SMTP_HOST...), for example Gmail or Amazon SES.
+// Without a driver in development, the message is printed in the server console instead.
 // In tests, messages are kept in `outbox` so tests can read the codes.
 
 export const outbox = [];
 let transport;
+
+const DEFAULT_FROM = 'Yatri Sathi <yatrisathi.app@gmail.com>';
+export const EMAIL_ASSETS_ROUTE = '/email-assets';
+export const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
+
+function emailDriver() {
+  if (process.env.EMAIL_DRIVER) return process.env.EMAIL_DRIVER;
+  return process.env.SMTP_HOST ? 'smtp' : null;
+}
 
 function getTransport() {
   if (!transport) {
@@ -20,6 +32,7 @@ function getTransport() {
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT) || 587,
       secure: Number(process.env.SMTP_PORT) === 465,
+      pool: true, // keep the connection open, so later emails skip the connect and login
       auth: process.env.SMTP_USER
         ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
         : undefined,
@@ -28,24 +41,68 @@ function getTransport() {
   return transport;
 }
 
+/** "Yatri Sathi <a@b.c>" -> { name: 'Yatri Sathi', email: 'a@b.c' } */
+export function parseAddress(value) {
+  const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(value);
+  return match ? { name: match[1] || undefined, email: match[2] } : { email: value.trim() };
+}
+
+/**
+ * Brevo can't show inline (cid:) images, so the logo is linked from this site instead
+ * (served at /email-assets). EMAIL_ASSET_URL can point at another copy of the site.
+ */
+function linkInlineImages(html, attachments = []) {
+  const base = (process.env.EMAIL_ASSET_URL || process.env.CLIENT_URL || '').replace(/\/$/, '');
+  let out = html;
+  for (const a of attachments) {
+    if (a.cid) out = out.replaceAll(`cid:${a.cid}`, `${base}${EMAIL_ASSETS_ROUTE}/${a.publicName}`);
+  }
+  return out;
+}
+
+export async function sendWithBrevo(
+  { from, to, subject, text, html, attachments },
+  { apiKey = process.env.BREVO_API_KEY, fetchFn = fetch } = {},
+) {
+  if (!apiKey) throw new Error('BREVO_API_KEY is not set');
+  const res = await fetchFn(BREVO_URL, {
+    method: 'POST',
+    headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      sender: parseAddress(from),
+      to: [{ email: to }],
+      subject,
+      textContent: text,
+      htmlContent: html ? linkInlineImages(html, attachments) : undefined,
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) {
+    let detail = '';
+    try {
+      detail = (await res.json()).message || '';
+    } catch {
+      // not JSON
+    }
+    throw new Error(`Brevo refused the email (${res.status}${detail ? `: ${detail}` : ''})`);
+  }
+}
+
 export async function sendEmail({ to, subject, text, html, attachments }) {
   if (process.env.NODE_ENV === 'test') {
     outbox.push({ to, subject, text, html, attachments });
     return;
   }
-  if (!process.env.SMTP_HOST) {
-    if (process.env.NODE_ENV === 'production') throw new Error('SMTP_HOST is not set');
-    console.log(`\n[email to ${to}] ${subject}\n${text}\n`);
+  const from = process.env.MAIL_FROM || DEFAULT_FROM;
+  const driver = emailDriver();
+  if (driver === 'brevo') return sendWithBrevo({ from, to, subject, text, html, attachments });
+  if (driver === 'smtp') {
+    await getTransport().sendMail({ from, to, subject, text, html, attachments });
     return;
   }
-  await getTransport().sendMail({
-    from: process.env.MAIL_FROM || 'Yatri Sathi <no-reply@yatrisathi.example>',
-    to,
-    subject,
-    text,
-    html,
-    attachments,
-  });
+  if (driver) throw new Error(`Unknown EMAIL_DRIVER: ${driver}`);
+  if (process.env.NODE_ENV === 'production') throw new Error('No email driver is set up');
+  console.log(`\n[email to ${to}] ${subject}\n${text}\n`);
 }
 
 const SECURITY_PATH = { host: '/host/security', guide: '/host/security', admin: '/admin/security' };

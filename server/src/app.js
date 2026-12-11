@@ -9,6 +9,9 @@ import adminRoutes from './routes/admin.routes.js';
 import userRoutes from './routes/users.routes.js';
 import { notFound, errorHandler } from './middleware/error.middleware.js';
 import { UPLOADS_DIR, UPLOADS_ROUTE } from './services/storage.service.js';
+import { EMAIL_ASSETS_ROUTE } from './services/email.service.js';
+
+const EMAIL_ASSETS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'assets/email');
 
 const DEFAULT_CLIENT_DIST = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -49,6 +52,9 @@ export function createApp({
       }),
     );
   }
+
+  // Images linked from emails (the Sathi logo), for senders that can't attach them inline.
+  app.use(EMAIL_ASSETS_ROUTE, express.static(EMAIL_ASSETS_DIR, { index: false, maxAge: '7d' }));
 
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', createAuthRouter());

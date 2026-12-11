@@ -1,6 +1,7 @@
 # Render Blueprint: one free web service that runs the API and serves the React build,
 # so the site and the API share one domain. Values marked sync: false are entered in the
-# Render dashboard when the Blueprint is first applied.
+# Render dashboard when the Blueprint is first applied. Email uses Brevo's HTTPS API because
+# Render's free plan blocks SMTP ports.
 services:
   - type: web
     name: yatri-sathi
@@ -40,13 +41,9 @@ services:
         sync: false
       - key: CLOUDINARY_FOLDER
         value: yatri-sathi
-      - key: SMTP_HOST
-        sync: false
-      - key: SMTP_PORT
-        value: '587'
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
-        sync: false
+      - key: EMAIL_DRIVER
+        value: brevo
       - key: MAIL_FROM
+        value: Yatri Sathi <yatrisathi.app@gmail.com>
+      - key: BREVO_API_KEY
         sync: false
