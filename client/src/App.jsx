@@ -15,6 +15,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import SecurityPage from './pages/SecurityPage.jsx';
 import TravellerHomePage from './pages/TravellerHomePage.jsx';
 import TwoStepPage from './pages/TwoStepPage.jsx';
+import VerificationPage from './pages/VerificationPage.jsx';
 
 export default function App() {
   return (
@@ -44,6 +45,7 @@ export default function App() {
           <Route element={<ProtectedRoute roles={['host', 'guide']} />}>
             <Route element={<SideShell area="host" />}>
               <Route path="/host" element={<HostDashboardPage />} />
+              <Route path="/host/verification" element={<VerificationPage />} />
               <Route path="/host/profile" element={<ProfilePage inShell />} />
               <Route path="/host/security" element={<SecurityPage inShell />} />
             </Route>

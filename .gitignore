@@ -6,3 +6,6 @@ coverage/
 
 # Photos stored locally by the API (STORAGE_DRIVER=local)
 server/uploads/
+
+# Identity documents stored locally (PRIVATE_STORAGE_DRIVER=local). Never commit these.
+server/private-uploads/
