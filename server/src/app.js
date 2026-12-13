@@ -7,8 +7,11 @@ import healthRoutes from './routes/health.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import userRoutes from './routes/users.routes.js';
+import verificationRoutes from './routes/verification.routes.js';
+import privateFileRoutes from './routes/privateFiles.routes.js';
 import { notFound, errorHandler } from './middleware/error.middleware.js';
 import { UPLOADS_DIR, UPLOADS_ROUTE } from './services/storage.service.js';
+import { PRIVATE_FILES_ROUTE, privateDriverName } from './services/privateStorage.service.js';
 import { EMAIL_ASSETS_ROUTE } from './services/email.service.js';
 
 const EMAIL_ASSETS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'assets/email');
@@ -60,6 +63,9 @@ export function createApp({
   app.use('/api/auth', createAuthRouter());
   app.use('/api/admin', adminRoutes);
   app.use('/api/users', userRoutes);
+  app.use('/api/verification', verificationRoutes);
+  // Signed, expiring links to private documents when they are stored on this server.
+  if (privateDriverName() === 'local') app.use(PRIVATE_FILES_ROUTE, privateFileRoutes);
 
   if (clientDist) serveClient(app, clientDist);
 

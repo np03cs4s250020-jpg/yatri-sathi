@@ -28,10 +28,12 @@ export const TREK_REGIONS = [
 const verificationSchema = new mongoose.Schema(
   {
     status: { type: String, enum: VERIFICATION_STATUSES, default: 'none' },
-    idDocKey: { type: String, select: false }, // S3 key in the private bucket
+    idDocKey: { type: String, select: false }, // private storage key (front of the ID)
+    idDocBackKey: { type: String, select: false }, // back of the ID, for documents that have one
+    submittedAt: Date, // when the documents were last sent for review
     licenceNo: { type: String, trim: true },
     licenceExpiry: Date,
-    licenceDocKey: { type: String, select: false }, // S3 key in the private bucket
+    licenceDocKey: { type: String, select: false }, // private storage key
     rejectionReason: String,
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     reviewedAt: Date,
@@ -106,6 +108,7 @@ hidePrivateFields(userSchema, {
     'passwordHash',
     'avatarKey',
     'verification.idDocKey',
+    'verification.idDocBackKey',
     'verification.licenceDocKey',
     'twoStep.totpSecret',
     'twoStep.pendingTotpSecret',

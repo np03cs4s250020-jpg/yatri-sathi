@@ -44,7 +44,7 @@ erDiagram
         string area "hosts and guides: general area, never the address"
         number experienceYears "hosts and guides"
         string[] regions "guides: trekking regions"
-        object verification "status, licenceNo, licenceExpiry, idDocKey (private), licenceDocKey (private), reviewedBy, reviewedAt"
+        object verification "status, submittedAt, licenceNo, licenceExpiry, idDocKey (private), idDocBackKey (private), licenceDocKey (private), rejectionReason, reviewedBy, reviewedAt"
         boolean isSuspended
         number sessionVersion "bumped on password reset: older sessions stop working"
         boolean emailVerified
@@ -198,6 +198,7 @@ All collections also have `createdAt` and `updatedAt` timestamps.
 | --------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `User.passwordHash`               | Never returned by any endpoint                                             | `select: false` + removed in `toJSON`                                      |
 | `User.verification.idDocKey`      | Never returned; only an admin can request a short-lived signed S3 URL      | `select: false` + removed in `toJSON`                                      |
+| `User.verification.idDocBackKey`  | Same as `idDocKey` (the back of the ID, when it has one)                   | `select: false` + removed in `toJSON`                                      |
 | `User.verification.licenceDocKey` | Same as `idDocKey`                                                         | `select: false` + removed in `toJSON`                                      |
 | `User.twoStep.totpSecret`         | Never returned; encrypted with AES-256-GCM                                 | `select: false` + removed in `toJSON`                                      |
 | `User.twoStep.backupCodes`        | Never returned; only HMAC hashes are stored                                | `select: false` + removed in `toJSON`                                      |

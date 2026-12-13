@@ -13,6 +13,7 @@ import Icon from '../ui/Icon.jsx';
 const MENUS = {
   host: [
     { icon: 'home', label: 'Today', to: '/host', end: true },
+    { icon: 'shield', label: 'Verification', to: '/host/verification' },
     { icon: 'user', label: 'Profile', to: '/host/profile' },
     { icon: 'lock', label: 'Sign-in and security', to: '/host/security' },
   ],

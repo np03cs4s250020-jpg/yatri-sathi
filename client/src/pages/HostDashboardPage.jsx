@@ -1,7 +1,7 @@
 import { useAuth } from '../auth/useAuth.js';
 import { ROLE_LABELS } from '../auth/roles.js';
 import { Sathi } from '../components/brand/index.js';
-import { Button, Icon, Tag } from '../components/ui/index.js';
+import { ButtonLink, Icon, Tag } from '../components/ui/index.js';
 
 const STATUS = {
   none: {
@@ -72,10 +72,10 @@ export default function HostDashboardPage() {
           </div>
           <p className="m-0 text-[15px] text-ink-2">{status.text}</p>
           {user?.verificationStatus !== 'approved' && user?.verificationStatus !== 'pending' && (
-            <Button variant="dark" size="sm" className="self-start" disabled title="Coming soon">
+            <ButtonLink to="/host/verification" variant="dark" size="sm" className="self-start">
               <Icon name="upload" size={18} />
-              Get verified (coming soon)
-            </Button>
+              {user?.verificationStatus === 'rejected' ? 'Upload again' : 'Get verified'}
+            </ButtonLink>
           )}
         </section>
       </div>

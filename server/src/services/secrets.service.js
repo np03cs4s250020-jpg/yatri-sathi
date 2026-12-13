@@ -55,3 +55,15 @@ export function normaliseBackupCode(value) {
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');
 }
+
+/** HMAC signature for short-lived links (for example private document links on local storage). */
+export function signLink(value) {
+  return crypto.createHmac('sha256', key('private-link')).update(value).digest('base64url');
+}
+
+/** Constant-time check of a signLink() signature. */
+export function checkLinkSignature(value, signature) {
+  const expected = Buffer.from(signLink(value));
+  const given = Buffer.from(String(signature || ''));
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+}
