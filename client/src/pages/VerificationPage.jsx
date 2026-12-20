@@ -9,7 +9,7 @@ import { documentProblem, longDate, shortDate, todayYmd } from '../lib/verificat
 // Sathi stays quiet on ID screens, so this page has no mascot or speech bubbles.
 
 function statusTag(v) {
-  if (v.status === 'pending') return <Tag>Under review · sent {shortDate(v.submittedAt)}</Tag>;
+  if (v.status === 'pending') return <Tag>Pending review · sent {shortDate(v.submittedAt)}</Tag>;
   if (v.status === 'approved')
     return <Tag tone="success">Approved{v.reviewedAt ? ` · ${shortDate(v.reviewedAt)}` : ''}</Tag>;
   if (v.status === 'rejected') return <Tag tone="error">Needs new documents</Tag>;

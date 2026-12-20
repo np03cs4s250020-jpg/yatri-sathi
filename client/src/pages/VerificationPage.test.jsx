@@ -90,7 +90,7 @@ describe('verification page (US-019)', () => {
     expect(sent.get('front').name).toBe('front.jpg');
     expect(sent.get('back').name).toBe('back.pdf');
     expect(await screen.findByText(/your ID is with our team/)).toBeInTheDocument();
-    expect(screen.getByText('Under review · sent 14 Dec')).toBeInTheDocument();
+    expect(screen.getByText('Pending review · sent 14 Dec')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send for review' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Front of your ID/)).not.toBeInTheDocument();
     expect(screen.getAllByText(/visible to our team only/)).toHaveLength(2);
@@ -348,7 +348,7 @@ describe('host dashboard link', () => {
   it('a pending host has no link', async () => {
     serverHas(host('pending'), mine({ status: 'pending' }));
     renderWithAuth(routes, { at: '/host' });
-    await screen.findByText('Under review');
+    await screen.findByText('Pending review');
     expect(screen.queryByRole('link', { name: /Get verified/ })).not.toBeInTheDocument();
   });
 });
