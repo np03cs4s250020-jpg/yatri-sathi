@@ -36,13 +36,14 @@ export function singlePhoto(req, res, next) {
   });
 }
 
-// Identity documents (US-019): the front, and the back for documents that have one.
+// Verification documents: the front of the ID, the back for documents that have one (US-019),
+// and a trekking guide's licence (US-020). The licence number and expiry come as text fields.
 export const DOC_BAD_TYPE = 'Upload a JPG, PNG or PDF';
 export const DOC_TOO_BIG = 'Each document must be 10 MB or smaller';
 
 const documentUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_DOCUMENT_BYTES, files: 2, fields: 0, parts: 3 },
+  limits: { fileSize: MAX_DOCUMENT_BYTES, files: 3, fields: 2, fieldSize: 200, parts: 5 },
   fileFilter(req, file, cb) {
     if (DOCUMENT_TYPES.includes(file.mimetype)) return cb(null, true);
     const err = new Error(DOC_BAD_TYPE);
@@ -51,11 +52,12 @@ const documentUpload = multer({
   },
 });
 
-/** `front` (required) and `back` (optional), one file each, as { error } JSON on any problem. */
-export function idDocuments(req, res, next) {
+/** `front`, `back` and `licence`, one file each, as { error } JSON on any problem. */
+export function verificationDocuments(req, res, next) {
   documentUpload.fields([
     { name: 'front', maxCount: 1 },
     { name: 'back', maxCount: 1 },
+    { name: 'licence', maxCount: 1 },
   ])(req, res, (err) => {
     if (!err) return next();
     if (err instanceof multer.MulterError) {
@@ -63,7 +65,7 @@ export function idDocuments(req, res, next) {
         err.code === 'LIMIT_FILE_SIZE'
           ? DOC_TOO_BIG
           : err.code === 'LIMIT_UNEXPECTED_FILE'
-            ? 'Send the front of your ID in “front” and, if it has one, the back in “back”'
+            ? 'Send the front of your ID in “front”, its back in “back” and a licence in “licence”'
             : 'That upload could not be read. Please try again.';
       return res.status(400).json({ error: message });
     }

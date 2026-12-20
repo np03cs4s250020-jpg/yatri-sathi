@@ -14,3 +14,20 @@ export const shortDate = (value) =>
   value
     ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(value))
     : '';
+
+/** "31 Mar 2028" from "2028-03-31" (read as a calendar date, not a moment in time). */
+export const longDate = (ymd) =>
+  ymd
+    ? new Intl.DateTimeFormat('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(`${ymd}T00:00:00Z`))
+    : '';
+
+/** Today in the browser's time zone as YYYY-MM-DD; the server checks again in Nepal time. */
+export function todayYmd(now = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
