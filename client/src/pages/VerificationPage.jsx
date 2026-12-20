@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/useAuth.js';
 import DocumentTile from '../components/verification/DocumentTile.jsx';
-import { Alert, Button, Icon, Tag } from '../components/ui/index.js';
+import { Alert, Button, Icon, Input, Tag } from '../components/ui/index.js';
 import api from '../lib/api.js';
 import { formError } from '../lib/errors.js';
-import { documentProblem, shortDate } from '../lib/verification.js';
+import { documentProblem, longDate, shortDate, todayYmd } from '../lib/verification.js';
 
 // Sathi stays quiet on ID screens, so this page has no mascot or speech bubbles.
 
@@ -16,18 +16,56 @@ function statusTag(v) {
   return <Tag tone="warning">Not sent yet</Tag>;
 }
 
-const STEPS = [
-  'You upload your government ID.',
-  'Our team checks it by hand, usually within 2 working days.',
-  'Once approved, travellers see a verified badge on your profile and listings.',
-];
+const STEPS = {
+  host: [
+    'You upload your government ID.',
+    'Our team checks it by hand, usually within 2 working days.',
+    'Once approved, travellers see a verified badge on your profile and listings.',
+  ],
+  guide: [
+    'You upload your ID and licence.',
+    'Our team checks the licence number and expiry by hand, usually in 2 working days.',
+    'Once approved, your treks can go live with a “Licence checked” badge.',
+  ],
+};
 
-/** /host/verification — hosts and guides send their ID for review (US-019). */
+/** Problems the browser can spot before sending; the server checks everything again. */
+function licenceProblems({ number, expiry }) {
+  const problems = {};
+  if (!number.trim()) problems.licenceNo = 'Enter your licence number';
+  if (!expiry) problems.licenceExpiry = 'Enter the expiry date';
+  else if (expiry < todayYmd()) problems.licenceExpiry = 'Licence has expired';
+  return problems;
+}
+
+const sectionClass =
+  'flex flex-col gap-4 rounded-[24px] bg-white p-7 shadow-[inset_0_0_0_1.5px_var(--color-line)]';
+
+function SectionHead({ id, title, subtitle, tag }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 id={id} className="m-0 text-xl font-semibold tracking-[-0.02em]">
+          {title}
+        </h2>
+        <span className="text-sm text-slate">{subtitle}</span>
+      </div>
+      {tag}
+    </div>
+  );
+}
+
+/**
+ * /host/verification — hosts send their ID for review (US-019); guides also send their trekking
+ * licence (US-020).
+ */
 export default function VerificationPage() {
-  const { setUser } = useAuth();
+  const { user, setUser } = useAuth();
+  const isGuide = user?.role === 'guide';
   const [verification, setVerification] = useState(null);
   const [loadError, setLoadError] = useState(null);
-  const [files, setFiles] = useState({ front: null, back: null });
+  const [files, setFiles] = useState({ front: null, back: null, licence: null });
+  const [licence, setLicence] = useState({ number: '', expiry: '' });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [sending, setSending] = useState(false);
@@ -36,37 +74,70 @@ export default function VerificationPage() {
     let live = true;
     api
       .get('/verification/me')
-      .then(({ data }) => live && setVerification(data.verification))
+      .then(({ data }) => {
+        if (!live) return;
+        setVerification(data.verification);
+        setLicence({
+          number: data.verification.licence?.number ?? '',
+          expiry: data.verification.licence?.expiry ?? '',
+        });
+      })
       .catch((err) => live && setLoadError(formError(err).message));
     return () => {
       live = false;
     };
   }, []);
 
-  function choose(side, file) {
+  function choose(field, file) {
     const problem = documentProblem(file);
     setMessage(null);
-    setErrors((e) => ({ ...e, [side]: problem }));
-    setFiles((f) => ({ ...f, [side]: problem ? null : file }));
+    setErrors((e) => ({ ...e, [field]: problem }));
+    setFiles((f) => ({ ...f, [field]: problem ? null : file }));
+  }
+
+  function editLicence(field, value) {
+    setLicence((l) => ({ ...l, [field]: value }));
+    setErrors((e) => ({ ...e, [field === 'number' ? 'licenceNo' : 'licenceExpiry']: null }));
   }
 
   async function send(e) {
     e.preventDefault();
-    if (!files.front) {
-      setErrors((x) => ({ ...x, front: 'Upload the front of your ID' }));
+    // After a rejection, documents already on file are kept unless replaced.
+    const problems = {};
+    if (!files.front && (files.back || !verification.idDocument.front)) {
+      problems.front = 'Upload the front of your ID';
+    }
+    if (isGuide) {
+      Object.assign(problems, licenceProblems(licence));
+      if (!files.licence && !verification.licence?.document) {
+        problems.licence = 'Upload a photo of your licence';
+      }
+    }
+    if (Object.keys(problems).length) {
+      setErrors((x) => ({ ...x, ...problems }));
+      setMessage(null);
       return;
     }
+
     const body = new FormData();
-    body.append('front', files.front);
-    if (files.back) body.append('back', files.back);
+    if (isGuide) {
+      body.append('licenceNo', licence.number.trim());
+      body.append('licenceExpiry', licence.expiry);
+    }
+    for (const [field, file] of Object.entries(files)) if (file) body.append(field, file);
     setSending(true);
     setMessage(null);
     try {
-      const { data } = await api.post('/verification/id', body);
+      const { data } = await api.post('/verification', body);
       setVerification(data.verification);
       setUser(data.user);
-      setFiles({ front: null, back: null });
-      setMessage({ tone: 'success', text: 'Thanks, your ID is with our team for review.' });
+      setFiles({ front: null, back: null, licence: null });
+      setMessage({
+        tone: 'success',
+        text: isGuide
+          ? 'Thanks, your ID and licence are with our team for review.'
+          : 'Thanks, your ID is with our team for review.',
+      });
     } catch (err) {
       const { message: text, fields } = formError(err);
       setErrors(fields);
@@ -76,8 +147,10 @@ export default function VerificationPage() {
     }
   }
 
-  const canSend = verification && ['none', 'rejected'].includes(verification.status);
-  const sentAt = !canSend && verification ? shortDate(verification.submittedAt) : null;
+  const v = verification;
+  const canSend = v && ['none', 'rejected'].includes(v.status);
+  const sentAt = v?.submittedAt ? shortDate(v.submittedAt) : null;
+  const onFile = (has) => (has ? sentAt : null);
 
   return (
     <div className="flex flex-col gap-7">
@@ -93,57 +166,104 @@ export default function VerificationPage() {
       {loadError && <Alert>{loadError}</Alert>}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <form onSubmit={send} noValidate className="flex flex-col gap-5">
-          <section
-            aria-labelledby="id-heading"
-            aria-busy={!verification && !loadError}
-            className="flex flex-col gap-4 rounded-[24px] bg-white p-7 shadow-[inset_0_0_0_1.5px_var(--color-line)]"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex flex-col gap-1">
-                <h2 id="id-heading" className="m-0 text-xl font-semibold tracking-[-0.02em]">
-                  Government ID
-                </h2>
-                <span className="text-sm text-slate">Citizenship certificate or passport</span>
-              </div>
-              {verification && statusTag(verification)}
+        <form
+          onSubmit={send}
+          noValidate
+          aria-busy={!v && !loadError}
+          className="flex flex-col gap-5"
+        >
+          {v?.status === 'rejected' && v.rejectionReason && (
+            <div className="flex items-start gap-3 rounded-2xl bg-error-tint px-4 py-3.5">
+              <Icon name="alert" size={20} className="mt-0.5 text-error" />
+              <span className="text-sm">
+                <b>Note from our team{v.reviewedAt ? ` (${shortDate(v.reviewedAt)})` : ''}:</b>{' '}
+                {v.rejectionReason}
+              </span>
             </div>
+          )}
 
-            {verification?.status === 'rejected' && verification.rejectionReason && (
-              <div className="flex items-start gap-3 rounded-2xl bg-error-tint px-4 py-3.5">
-                <Icon name="alert" size={20} className="mt-0.5 text-error" />
-                <span className="text-sm">
-                  <b>
-                    Note from our team
-                    {verification.reviewedAt ? ` (${shortDate(verification.reviewedAt)})` : ''}:
-                  </b>{' '}
-                  {verification.rejectionReason}
-                </span>
-              </div>
-            )}
-
-            {verification && (
+          <section aria-labelledby="id-heading" className={sectionClass}>
+            <SectionHead
+              id="id-heading"
+              title="Government ID"
+              subtitle="Citizenship certificate or passport"
+              tag={v && statusTag(v)}
+            />
+            {v && (
               <div className="flex flex-col gap-4 sm:flex-row">
                 <DocumentTile
                   label="Front of your ID"
                   file={files.front}
                   error={errors.front}
-                  sentAt={sentAt}
+                  sentAt={onFile(v.idDocument.front)}
                   onChoose={canSend ? (f) => choose('front', f) : undefined}
                 />
-                {(canSend || verification.idDocument?.back) && (
+                {(canSend || v.idDocument.back) && (
                   <DocumentTile
                     label="Back of your ID"
                     optional={canSend}
                     file={files.back}
                     error={errors.back}
-                    sentAt={sentAt}
+                    sentAt={onFile(v.idDocument.back)}
                     onChoose={canSend ? (f) => choose('back', f) : undefined}
                   />
                 )}
               </div>
             )}
           </section>
+
+          {isGuide && v && (
+            <section aria-labelledby="licence-heading" className={sectionClass}>
+              <SectionHead
+                id="licence-heading"
+                title="Trekking guide licence"
+                subtitle="Issued by the Department of Tourism"
+                tag={statusTag(v)}
+              />
+              {canSend ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Input
+                    label="Licence number"
+                    name="licenceNo"
+                    autoComplete="off"
+                    required
+                    maxLength={30}
+                    value={licence.number}
+                    error={errors.licenceNo}
+                    onChange={(e) => editLicence('number', e.target.value)}
+                  />
+                  <Input
+                    label="Expiry date"
+                    name="licenceExpiry"
+                    type="date"
+                    required
+                    min={todayYmd()}
+                    value={licence.expiry}
+                    error={errors.licenceExpiry}
+                    onChange={(e) => editLicence('expiry', e.target.value)}
+                  />
+                </div>
+              ) : (
+                <dl className="m-0 grid gap-4 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1">
+                    <dt className="text-sm text-slate">Licence number</dt>
+                    <dd className="m-0 font-semibold">{v.licence?.number}</dd>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <dt className="text-sm text-slate">Expiry date</dt>
+                    <dd className="m-0 font-semibold">{longDate(v.licence?.expiry)}</dd>
+                  </div>
+                </dl>
+              )}
+              <DocumentTile
+                label="Licence photo"
+                file={files.licence}
+                error={errors.licence}
+                sentAt={onFile(v.licence?.document)}
+                onChoose={canSend ? (f) => choose('licence', f) : undefined}
+              />
+            </section>
+          )}
 
           {message && <Alert tone={message.tone}>{message.text}</Alert>}
 
@@ -158,7 +278,7 @@ export default function VerificationPage() {
           <div className="flex flex-col gap-3 rounded-card bg-mist p-[22px]">
             <h2 className="m-0 text-xl font-semibold tracking-[-0.02em]">What happens</h2>
             <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm">
-              {STEPS.map((step, i) => (
+              {STEPS[isGuide ? 'guide' : 'host'].map((step, i) => (
                 <li key={step} className="flex items-start gap-3">
                   <span
                     aria-hidden="true"

@@ -70,15 +70,27 @@ async function signedIn(role = 'host', verification = {}) {
 }
 
 const withKeys = (id) =>
-  User.findById(id).select('+verification.idDocKey +verification.idDocBackKey');
+  User.findById(id).select(
+    '+verification.idDocKey +verification.idDocBackKey +verification.licenceDocKey',
+  );
 
-function submit(cookie, files) {
-  let req = request(app).post('/api/verification/id').set('Cookie', cookie);
+/** Files as { field: [buffer, filename, type] }, text fields as { field: value }. */
+function submit(cookie, files, fields = {}) {
+  let req = request(app).post('/api/verification').set('Cookie', cookie);
+  for (const [field, value] of Object.entries(fields)) req = req.field(field, value);
   for (const [field, [buf, filename, contentType]] of Object.entries(files)) {
     req = req.attach(field, buf, { filename, contentType });
   }
   return req;
 }
+
+// Dates relative to today, so the tests keep passing in later years.
+const inYears = (n) => `${new Date().getFullYear() + n}-03-31`;
+const licenceFields = (over = {}) => ({
+  licenceNo: 'TG-04417',
+  licenceExpiry: inYears(2),
+  ...over,
+});
 
 describe('POST /api/verification/id (US-019)', () => {
   let store;
@@ -108,12 +120,17 @@ describe('POST /api/verification/id (US-019)', () => {
     expect(found.verification.status).toBe('pending');
   });
 
-  it('accepts a guide, a PNG front and a PDF back', async () => {
+  it('accepts a PNG front and a PDF back', async () => {
     const { user, cookie } = await signedIn('guide');
-    const res = await submit(cookie, {
-      front: [await photo('png'), 'front.png', 'image/png'],
-      back: [pdf(), 'back.pdf', 'application/pdf'],
-    });
+    const res = await submit(
+      cookie,
+      {
+        front: [await photo('png'), 'front.png', 'image/png'],
+        back: [pdf(), 'back.pdf', 'application/pdf'],
+        licence: [await photo(), 'licence.jpg', 'image/jpeg'],
+      },
+      licenceFields(),
+    );
     expect(res.status).toBe(201);
     expect(res.body.verification.idDocument).toEqual({ front: true, back: true });
     const found = await withKeys(user._id);
@@ -143,7 +160,7 @@ describe('POST /api/verification/id (US-019)', () => {
 
   it('needs a signed-in user', async () => {
     const res = await request(app)
-      .post('/api/verification/id')
+      .post('/api/verification')
       .attach('front', await photo(), 'id.jpg');
     expect(res.status).toBe(401);
   });
@@ -206,7 +223,7 @@ describe('POST /api/verification/id (US-019)', () => {
     const other = await submit(cookie, { passport: [jpg, 'p.jpg', 'image/jpeg'] });
     expect(other.status).toBe(400);
     const two = await request(app)
-      .post('/api/verification/id')
+      .post('/api/verification')
       .set('Cookie', cookie)
       .attach('front', jpg, 'a.jpg')
       .attach('front', jpg, 'b.jpg');
@@ -280,6 +297,205 @@ describe('POST /api/verification/id (US-019)', () => {
   });
 });
 
+describe('POST /api/verification: trekking guide licence (US-020)', () => {
+  let store;
+  beforeEach(() => {
+    store = fakePrivateStorage();
+    setPrivateStorage(store);
+  });
+
+  const guideFiles = async () => ({
+    front: [await photo(), 'id.jpg', 'image/jpeg'],
+    licence: [await photo('png'), 'licence.png', 'image/png'],
+  });
+
+  it('saves the licence number, expiry and photo, and sets the status to pending', async () => {
+    const { user, cookie } = await signedIn('guide');
+    const expiry = inYears(2);
+    const res = await submit(
+      cookie,
+      await guideFiles(),
+      licenceFields({ licenceNo: ' TG-04417 ' }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(res.body.verification).toMatchObject({
+      status: 'pending',
+      licence: { number: 'TG-04417', expiry, document: true },
+    });
+    expect(res.text).not.toMatch(/licences\//);
+
+    const found = await withKeys(user._id);
+    expect(found.verification.status).toBe('pending');
+    expect(found.verification.licenceNo).toBe('TG-04417');
+    expect(found.verification.licenceExpiry.toISOString()).toBe(`${expiry}T00:00:00.000Z`);
+    expect(found.verification.licenceDocKey).toMatch(
+      new RegExp(`^licences/${user.id}/[a-f0-9]{24}\\.jpg$`),
+    );
+    expect(store.files.has(found.verification.licenceDocKey)).toBe(true);
+    expect(store.files.size).toBe(2);
+  });
+
+  it('refuses an expired licence with 400 and stores nothing', async () => {
+    const { user, cookie } = await signedIn('guide');
+    const res = await submit(
+      cookie,
+      await guideFiles(),
+      licenceFields({ licenceExpiry: `${new Date().getFullYear() - 1}-12-31` }),
+    );
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      error: 'Licence has expired',
+      fields: { licenceExpiry: 'Licence has expired' },
+    });
+    expect(store.files.size).toBe(0);
+    expect((await User.findById(user._id)).verification.status).toBe('none');
+  });
+
+  it('accepts a licence that expires today in Nepal', async () => {
+    const { nepalToday } = await import('../src/validators/verification.validators.js');
+    const { cookie } = await signedIn('guide');
+    const res = await submit(
+      cookie,
+      await guideFiles(),
+      licenceFields({ licenceExpiry: nepalToday() }),
+    );
+    expect(res.status).toBe(201);
+  });
+
+  it.each([
+    [{ licenceNo: '' }, 'licenceNo', 'Enter your licence number'],
+    [{ licenceNo: 'TG<script>' }, 'licenceNo', /as printed/],
+    [{ licenceExpiry: '' }, 'licenceExpiry', 'Enter the expiry date'],
+    [{ licenceExpiry: '31/03/2028' }, 'licenceExpiry', 'Enter the expiry date as a date'],
+    [{ licenceExpiry: '2028-02-30' }, 'licenceExpiry', 'Enter the expiry date as a date'],
+    [{ licenceExpiry: inYears(25) }, 'licenceExpiry', 'Check the expiry date'],
+  ])('checks the licence details: %j', async (over, field, message) => {
+    const { cookie } = await signedIn('guide');
+    const res = await submit(cookie, await guideFiles(), licenceFields(over));
+    expect(res.status).toBe(400);
+    expect(res.body.fields[field]).toEqual(
+      message instanceof RegExp ? expect.stringMatching(message) : message,
+    );
+    expect(store.files.size).toBe(0);
+  });
+
+  it('asks a guide for the licence details and photo', async () => {
+    const { cookie } = await signedIn('guide');
+    const noDetails = await submit(cookie, await guideFiles());
+    expect(noDetails.status).toBe(400);
+    expect(noDetails.body.fields).toMatchObject({
+      licenceNo: 'Enter your licence number',
+      licenceExpiry: 'Enter the expiry date',
+    });
+
+    const noPhoto = await submit(
+      cookie,
+      { front: [await photo(), 'id.jpg', 'image/jpeg'] },
+      licenceFields(),
+    );
+    expect(noPhoto.status).toBe(400);
+    expect(noPhoto.body).toMatchObject({
+      error: 'Upload a photo of your licence',
+      fields: { licence: 'Upload a photo of your licence' },
+    });
+    expect(store.files.size).toBe(0);
+  });
+
+  it('refuses licence details or a licence photo from a host', async () => {
+    const { user, cookie } = await signedIn('host');
+    const jpg = await photo();
+    const withFields = await submit(
+      cookie,
+      { front: [jpg, 'id.jpg', 'image/jpeg'] },
+      licenceFields(),
+    );
+    expect(withFields.status).toBe(400);
+    expect(withFields.body.error).toBe('Only trekking guides add a licence');
+
+    const withPhoto = await submit(cookie, {
+      front: [jpg, 'id.jpg', 'image/jpeg'],
+      licence: [jpg, 'licence.jpg', 'image/jpeg'],
+    });
+    expect(withPhoto.status).toBe(400);
+    expect(withPhoto.body.error).toBe('Only trekking guides add a licence');
+    expect(store.files.size).toBe(0);
+    expect((await User.findById(user._id)).verification.status).toBe('none');
+  });
+
+  it('after a rejection, replaces only the licence photo and keeps the ID', async () => {
+    const { user, cookie } = await signedIn('guide', {
+      status: 'rejected',
+      idDocKey: 'iddocs/old/front.jpg',
+      idDocBackKey: 'iddocs/old/back.jpg',
+      licenceDocKey: 'licences/old/licence.jpg',
+      licenceNo: 'TG-04417',
+      licenceExpiry: new Date(`${inYears(2)}T00:00:00Z`),
+      rejectionReason: 'The licence photo is blurry.',
+    });
+    for (const key of ['iddocs/old/front.jpg', 'iddocs/old/back.jpg', 'licences/old/licence.jpg']) {
+      store.files.set(key, {});
+    }
+
+    const res = await submit(
+      cookie,
+      { licence: [await photo(), 'licence.jpg', 'image/jpeg'] },
+      licenceFields(),
+    );
+    expect(res.status).toBe(201);
+    expect(res.body.verification).toMatchObject({
+      status: 'pending',
+      rejectionReason: null,
+      idDocument: { front: true, back: true },
+      licence: { document: true },
+    });
+    const found = await withKeys(user._id);
+    expect(found.verification.idDocKey).toBe('iddocs/old/front.jpg');
+    expect(found.verification.idDocBackKey).toBe('iddocs/old/back.jpg');
+    expect(found.verification.licenceDocKey).toMatch(new RegExp(`^licences/${user.id}/`));
+    expect(store.files.has('licences/old/licence.jpg')).toBe(false);
+    expect(store.files.has('iddocs/old/front.jpg')).toBe(true);
+  });
+
+  it('after a rejection, accepts a corrected licence number on its own', async () => {
+    const { user, cookie } = await signedIn('guide', {
+      status: 'rejected',
+      idDocKey: 'iddocs/old/front.jpg',
+      licenceDocKey: 'licences/old/licence.jpg',
+      licenceNo: 'TG-0441',
+      licenceExpiry: new Date(`${inYears(2)}T00:00:00Z`),
+    });
+    const res = await submit(cookie, {}, licenceFields({ licenceNo: 'TG-04417' }));
+    expect(res.status).toBe(201);
+    const found = await withKeys(user._id);
+    expect(found.verification.licenceNo).toBe('TG-04417');
+    expect(found.verification.licenceDocKey).toBe('licences/old/licence.jpg');
+  });
+
+  it('after a rejection, refuses a request that changes nothing', async () => {
+    const { cookie } = await signedIn('guide', {
+      status: 'rejected',
+      idDocKey: 'iddocs/old/front.jpg',
+      licenceDocKey: 'licences/old/licence.jpg',
+      licenceNo: 'TG-04417',
+      licenceExpiry: new Date(`${inYears(2)}T00:00:00Z`),
+    });
+    const res = await submit(cookie, {}, licenceFields());
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/Upload the document our team asked for/);
+  });
+
+  it('does not let a host resend nothing after a rejection', async () => {
+    const { cookie } = await signedIn('host', {
+      status: 'rejected',
+      idDocKey: 'iddocs/old/front.jpg',
+    });
+    const res = await submit(cookie, {});
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/Upload the document our team asked for/);
+  });
+});
+
 describe('GET /api/verification/me', () => {
   it('shows the status and rejection reason, never the keys', async () => {
     setPrivateStorage(fakePrivateStorage());
@@ -287,6 +503,9 @@ describe('GET /api/verification/me', () => {
       status: 'rejected',
       idDocKey: 'iddocs/a/front.jpg',
       rejectionReason: 'Name is hard to read',
+      licenceNo: 'TG-04417',
+      licenceExpiry: new Date('2028-03-31T00:00:00Z'),
+      licenceDocKey: 'licences/a/licence.jpg',
     });
     const res = await request(app).get('/api/verification/me').set('Cookie', cookie);
     expect(res.status).toBe(200);
@@ -294,8 +513,15 @@ describe('GET /api/verification/me', () => {
       status: 'rejected',
       rejectionReason: 'Name is hard to read',
       idDocument: { front: true, back: false },
+      licence: { number: 'TG-04417', expiry: '2028-03-31', document: true },
     });
-    expect(res.text).not.toMatch(/iddocs/);
+    expect(res.text).not.toMatch(/iddocs|licences\//);
+  });
+
+  it('has no licence for a host', async () => {
+    const { cookie } = await signedIn('host');
+    const res = await request(app).get('/api/verification/me').set('Cookie', cookie);
+    expect(res.body.verification.licence).toBeNull();
   });
 
   it('is for hosts and guides only', async () => {

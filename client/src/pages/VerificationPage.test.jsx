@@ -41,6 +41,7 @@ const mine = (over = {}) => ({
   reviewedAt: null,
   rejectionReason: null,
   idDocument: { front: false, back: false },
+  licence: null,
   ...over,
 });
 
@@ -50,6 +51,10 @@ function serverHas(user, verification) {
     Promise.resolve({ data: url === '/auth/me' ? { user } : { verification } }),
   );
 }
+
+const guide = (verificationStatus = 'none') => ({ ...host(verificationStatus), role: 'guide' });
+const noLicence = { number: null, expiry: null, document: false };
+const nextYear = `${new Date().getFullYear() + 1}-03-31`;
 
 const jpg = (name = 'front.jpg') => new File(['pixels'], name, { type: 'image/jpeg' });
 const front = () => screen.getByLabelText(/Front of your ID/);
@@ -80,7 +85,7 @@ describe('verification page (US-019)', () => {
     expect(screen.getByText('front.jpg')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Send for review' }));
 
-    expect(api.post).toHaveBeenCalledWith('/verification/id', expect.any(FormData));
+    expect(api.post).toHaveBeenCalledWith('/verification', expect.any(FormData));
     const sent = api.post.mock.calls[0][1];
     expect(sent.get('front').name).toBe('front.jpg');
     expect(sent.get('back').name).toBe('back.pdf');
@@ -183,6 +188,148 @@ describe('verification page (US-019)', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Government ID' })).not.toBeInTheDocument();
     expect(api.get).not.toHaveBeenCalledWith('/verification/me');
+  });
+});
+
+describe('trekking guide licence (US-020)', () => {
+  beforeEach(() => vi.resetAllMocks());
+  const number = () => screen.getByLabelText(/Licence number/);
+  const expiry = () => screen.getByLabelText(/Expiry date/);
+  const photo = () => screen.getByLabelText(/Licence photo/);
+
+  it('sends the licence number, expiry and photo with the ID', async () => {
+    serverHas(guide(), mine({ licence: noLicence }));
+    api.post.mockResolvedValueOnce({
+      data: {
+        user: guide('pending'),
+        verification: mine({
+          status: 'pending',
+          submittedAt: '2026-12-14T09:00:00Z',
+          idDocument: { front: true, back: false },
+          licence: { number: 'TG-04417', expiry: nextYear, document: true },
+        }),
+      },
+    });
+    renderWithAuth(routes, { at: '/host/verification' });
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Trekking guide licence' }),
+    ).toBeInTheDocument();
+    await user.upload(front(), jpg());
+    await user.type(number(), ' TG-04417 ');
+    await user.type(expiry(), nextYear);
+    await user.upload(photo(), jpg('licence.jpg'));
+    await user.click(screen.getByRole('button', { name: 'Send for review' }));
+
+    const sent = api.post.mock.calls[0][1];
+    expect(api.post).toHaveBeenCalledWith('/verification', expect.any(FormData));
+    expect(sent.get('licenceNo')).toBe('TG-04417');
+    expect(sent.get('licenceExpiry')).toBe(nextYear);
+    expect(sent.get('licence').name).toBe('licence.jpg');
+    expect(sent.get('front').name).toBe('front.jpg');
+    expect(await screen.findByText(/your ID and licence are with our team/)).toBeInTheDocument();
+    // Once sent, the details are shown, not editable.
+    expect(screen.queryByLabelText(/Licence number/)).not.toBeInTheDocument();
+    expect(screen.getByText('TG-04417')).toBeInTheDocument();
+    expect(screen.getByText(`31 Mar ${nextYear.slice(0, 4)}`)).toBeInTheDocument();
+  });
+
+  it('asks for every licence detail before sending', async () => {
+    serverHas(guide(), mine({ licence: noLicence }));
+    renderWithAuth(routes, { at: '/host/verification' });
+    const user = userEvent.setup();
+    await screen.findByLabelText(/Licence number/);
+    await user.upload(front(), jpg());
+    await user.click(screen.getByRole('button', { name: 'Send for review' }));
+
+    expect(api.post).not.toHaveBeenCalled();
+    expect(screen.getByText('Enter your licence number')).toBeInTheDocument();
+    expect(screen.getByText('Enter the expiry date')).toBeInTheDocument();
+    expect(screen.getByText('Upload a photo of your licence')).toBeInTheDocument();
+    expect(number()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('turns away an expired licence', async () => {
+    serverHas(guide(), mine({ licence: noLicence }));
+    renderWithAuth(routes, { at: '/host/verification' });
+    const user = userEvent.setup();
+    await screen.findByLabelText(/Licence number/);
+    await user.upload(front(), jpg());
+    await user.type(number(), 'TG-04417');
+    await user.type(expiry(), `${new Date().getFullYear() - 1}-12-31`);
+    await user.upload(photo(), jpg('licence.jpg'));
+    await user.click(screen.getByRole('button', { name: 'Send for review' }));
+    expect(api.post).not.toHaveBeenCalled();
+    expect(screen.getByText('Licence has expired')).toBeInTheDocument();
+  });
+
+  it('shows the server’s message beside the field', async () => {
+    serverHas(guide(), mine({ licence: noLicence }));
+    api.post.mockRejectedValueOnce({
+      response: {
+        status: 400,
+        data: { error: 'Licence has expired', fields: { licenceExpiry: 'Licence has expired' } },
+      },
+    });
+    renderWithAuth(routes, { at: '/host/verification' });
+    const user = userEvent.setup();
+    await screen.findByLabelText(/Licence number/);
+    await user.upload(front(), jpg());
+    await user.type(number(), 'TG-04417');
+    await user.type(expiry(), nextYear);
+    await user.upload(photo(), jpg('licence.jpg'));
+    await user.click(screen.getByRole('button', { name: 'Send for review' }));
+    expect(await screen.findAllByText('Licence has expired')).toHaveLength(2);
+    expect(expiry()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('after a rejection, keeps what was sent and needs only the new licence photo', async () => {
+    serverHas(
+      guide('rejected'),
+      mine({
+        status: 'rejected',
+        submittedAt: '2026-12-02T09:00:00Z',
+        reviewedAt: '2026-12-04T09:00:00Z',
+        rejectionReason: 'The licence number is hard to read.',
+        idDocument: { front: true, back: true },
+        licence: { number: 'TG-04417', expiry: nextYear, document: true },
+      }),
+    );
+    api.post.mockResolvedValueOnce({
+      data: { user: guide('pending'), verification: mine({ status: 'pending' }) },
+    });
+    renderWithAuth(routes, { at: '/host/verification' });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('The licence number is hard to read.')).toBeInTheDocument();
+    expect(number()).toHaveValue('TG-04417');
+    expect(expiry()).toHaveValue(nextYear);
+    expect(screen.getAllByText(/upload again only if our note asks/)).toHaveLength(3);
+    await user.upload(photo(), jpg('sharper.jpg'));
+    await user.click(screen.getByRole('button', { name: 'Send for review' }));
+
+    const sent = api.post.mock.calls[0][1];
+    expect(sent.get('licence').name).toBe('sharper.jpg');
+    expect(sent.get('front')).toBeNull();
+    expect(sent.get('licenceNo')).toBe('TG-04417');
+  });
+
+  it('explains the guide’s steps', async () => {
+    serverHas(guide(), mine({ licence: noLicence }));
+    renderWithAuth(routes, { at: '/host/verification' });
+    expect(await screen.findByText('You upload your ID and licence.')).toBeInTheDocument();
+  });
+
+  it('hides the licence section from hosts', async () => {
+    serverHas(host(), mine());
+    renderWithAuth(routes, { at: '/host/verification' });
+    await screen.findByRole('heading', { name: 'Government ID' });
+    expect(
+      screen.queryByRole('heading', { name: 'Trekking guide licence' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Licence number/)).not.toBeInTheDocument();
+    expect(screen.getByText('You upload your government ID.')).toBeInTheDocument();
   });
 });
 

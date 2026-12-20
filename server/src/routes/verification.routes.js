@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { getMine, submitId } from '../controllers/verification.controller.js';
+import { canSubmit, getMine, submitRequest } from '../controllers/verification.controller.js';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
-import { idDocuments } from '../middleware/upload.middleware.js';
+import { verificationDocuments } from '../middleware/upload.middleware.js';
+import { validate } from '../middleware/validate.middleware.js';
+import { verificationRules } from '../validators/verification.validators.js';
 
 const router = Router();
 
@@ -20,6 +22,14 @@ const documentLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many uploads. Please try again later.' },
 });
-router.post('/id', documentLimiter, idDocuments, submitId);
+router.post(
+  '/',
+  documentLimiter,
+  canSubmit,
+  verificationDocuments,
+  verificationRules,
+  validate,
+  submitRequest,
+);
 
 export default router;
