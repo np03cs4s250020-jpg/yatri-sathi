@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Alert, Icon } from '../components/ui/index.js';
+import { QUEUES } from '../lib/adminQueues.js';
 import api from '../lib/api.js';
-import { Alert } from '../components/ui/index.js';
 
 const PEOPLE = [
   ['traveller', 'Travellers'],
@@ -16,6 +18,35 @@ const now = () =>
     month: 'long',
     year: 'numeric',
   }).format(new Date());
+
+/** One queue: its count, and a link to work through it. */
+function QueueCard({ queue, summary }) {
+  const count = summary[queue.count];
+  const overdue = queue.count === 'pendingVerification' ? summary.overdueVerification : 0;
+  return (
+    <Link
+      to={queue.to}
+      className="flex flex-col gap-1 rounded-panel bg-mist px-[22px] py-5 text-midnight no-underline hover:shadow-[inset_0_0_0_1.5px_var(--color-line-strong)]"
+    >
+      <span className="flex items-center justify-between gap-2 text-sm font-semibold text-slate">
+        {queue.title}
+        <Icon name="arrow" size={18} />
+      </span>
+      <b className="font-display text-[34px] leading-tight tracking-[-0.03em]">{count}</b>
+      <span
+        className={['text-[13px] font-semibold', count ? 'text-warning-text' : 'text-success'].join(
+          ' ',
+        )}
+      >
+        {count === 0
+          ? 'Nothing to review'
+          : overdue
+            ? `${overdue} older than 2 days`
+            : 'Needs a look'}
+      </span>
+    </Link>
+  );
+}
 
 export default function AdminDashboardPage() {
   const [summary, setSummary] = useState(null);
@@ -56,35 +87,15 @@ export default function AdminDashboardPage() {
       )}
 
       {summary && (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <section
-            aria-labelledby="queue-h"
-            className="flex flex-col gap-1 rounded-panel bg-mist px-[22px] py-5"
-          >
-            <h2
-              id="queue-h"
-              className="m-0 font-sans text-sm font-semibold tracking-normal text-slate"
-            >
-              Waiting for verification
-            </h2>
-            <b className="font-display text-[34px] tracking-[-0.03em]">
-              {summary.pendingVerification}
-            </b>
-            <span
-              className={[
-                'text-[13px] font-semibold',
-                summary.pendingVerification ? 'text-warning' : 'text-success',
-              ].join(' ')}
-            >
-              {summary.pendingVerification === 0
-                ? 'No hosts or guides are waiting for verification.'
-                : `${summary.pendingVerification} waiting for review.`}
-            </span>
-          </section>
-
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+            {QUEUES.map((queue) => (
+              <QueueCard key={queue.count} queue={queue} summary={summary} />
+            ))}
+          </div>
           <section
             aria-labelledby="people-h"
-            className="flex flex-col gap-2 rounded-panel p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)] xl:row-span-2"
+            className="flex flex-col gap-2 rounded-panel p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)] xl:max-w-[420px]"
           >
             <h2 id="people-h" className="m-0 text-xl font-semibold tracking-[-0.02em]">
               People
@@ -102,7 +113,7 @@ export default function AdminDashboardPage() {
               </div>
             </dl>
           </section>
-        </div>
+        </>
       )}
     </div>
   );
