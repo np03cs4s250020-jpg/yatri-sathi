@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../auth/useAuth.js';
 import { ROLE_LABELS } from '../auth/roles.js';
 import PhotoControls from '../components/profile/PhotoControls.jsx';
-import { Alert, Avatar, Button, Icon, Input } from '../components/ui/index.js';
+import { Alert, Avatar, Button, ButtonLink, Icon, Input } from '../components/ui/index.js';
 import api from '../lib/api.js';
 import { formError } from '../lib/errors.js';
 import { BIO_MAX, TREK_REGIONS } from '../lib/profile.js';
@@ -146,6 +146,15 @@ export default function ProfilePage({ inShell = false }) {
           <h1 className="m-0 text-[clamp(30px,3vw,44px)] leading-[1.05] font-semibold">
             Your profile
           </h1>
+          <ButtonLink
+            to={`/hosts/${user.id}`}
+            variant="outline"
+            size="sm"
+            className="mt-2 self-start"
+          >
+            See what travellers see
+            <Icon name="arrow" size={18} />
+          </ButtonLink>
         </div>
       )}
 

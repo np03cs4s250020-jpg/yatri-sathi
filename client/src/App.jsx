@@ -9,7 +9,9 @@ import AdminVerificationPage from './pages/AdminVerificationPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import HostDashboardPage from './pages/HostDashboardPage.jsx';
+import HostProfilePage from './pages/HostProfilePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
@@ -31,8 +33,10 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-          {/* Traveller pages: white header and footer */}
+          {/* Public and traveller pages: white header and footer */}
           <Route element={<Layout />}>
+            <Route path="/hosts/:id" element={<HostProfilePage />} />
+            <Route path="*" element={<NotFoundPage />} />
             <Route element={<ProtectedRoute roles={['traveller']} />}>
               <Route path="/account" element={<TravellerHomePage />} />
               <Route element={<SettingsLayout />}>
