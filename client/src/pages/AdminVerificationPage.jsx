@@ -27,6 +27,8 @@ export default function AdminVerificationPage() {
   const [selected, setSelected] = useState(null);
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
+  const [done, setDone] = useState(null);
+  const [version, setVersion] = useState(0); // bumped after a decision to load the queue again
 
   useEffect(() => {
     let live = true;
@@ -42,7 +44,7 @@ export default function AdminVerificationPage() {
     return () => {
       live = false;
     };
-  }, [status, page]);
+  }, [status, page, version]);
 
   useEffect(() => {
     if (!selected) return undefined;
@@ -56,7 +58,13 @@ export default function AdminVerificationPage() {
     };
   }, [selected]);
 
+  function decided(v) {
+    setDone(v.status === 'approved' ? `${v.name} is approved.` : `${v.name} will see your note.`);
+    setVersion((n) => n + 1);
+  }
+
   function filter(next) {
+    setDone(null);
     setPage(1);
     setParams(next === 'pending' ? {} : { status: next });
   }
@@ -85,6 +93,7 @@ export default function AdminVerificationPage() {
         </div>
       </div>
 
+      {done && <Alert tone="success">{done}</Alert>}
       {error && <Alert>{error}</Alert>}
       {!ready && !error && (
         <p role="status" className="m-0 text-slate">
@@ -135,7 +144,7 @@ export default function AdminVerificationPage() {
             <Pager {...queue} shown={queue.items.length} onPage={setPage} />
           </div>
           {person ? (
-            <VerificationDetail key={person.id} verification={person} />
+            <VerificationDetail key={person.id} verification={person} onDecided={decided} />
           ) : (
             !error && (
               <p role="status" className="m-0 text-slate">

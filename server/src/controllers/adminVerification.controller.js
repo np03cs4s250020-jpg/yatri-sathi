@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import User from '../models/User.js';
 import { pageInfo } from '../services/pagination.service.js';
 import { DEFAULT_LINK_SECONDS, privateStorage } from '../services/privateStorage.service.js';
+import { nepalToday } from '../validators/verification.validators.js';
 import { QUEUE_STATUSES } from '../validators/admin.validators.js';
 
 // Which stored document each name in the URL stands for.
@@ -103,6 +104,56 @@ export async function getDocumentLink(req, res, next) {
     if (!key) return res.status(404).json({ error: 'This document was not found' });
     const url = await privateStorage().signedUrl(key, { expiresIn: DEFAULT_LINK_SECONDS });
     return res.json({ url, expiresInSeconds: DEFAULT_LINK_SECONDS });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+const ALREADY_DECIDED = {
+  error: 'This request has changed or was already decided. Reload it to see the latest.',
+};
+
+/**
+ * PATCH /api/admin/verifications/:id: { decision: approved | rejected, reason, submittedAt }.
+ * Only a waiting request can be decided, once. Records who decided and when.
+ */
+export async function decideVerification(req, res, next) {
+  try {
+    const user = await findReviewed(req.params.id);
+    if (!user || user.verification.status === 'none') return res.status(404).json(NOT_FOUND);
+    const { decision, reason, submittedAt } = req.body;
+    const v = user.verification;
+
+    const seen = submittedAt ? new Date(submittedAt).getTime() : null;
+    if (v.status !== 'pending' || (seen && seen !== v.submittedAt?.getTime())) {
+      return res.status(409).json(ALREADY_DECIDED);
+    }
+    const approving = decision === 'approved';
+    if (approving && user.role === 'guide' && !(dateOnly(v.licenceExpiry) >= nepalToday())) {
+      return res.status(400).json({
+        error: 'This licence has expired. Reject the request and ask for a renewed licence.',
+      });
+    }
+
+    // The filter repeats the check, so two admins deciding at once can't both succeed.
+    const updated = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        'verification.status': 'pending',
+        'verification.submittedAt': v.submittedAt,
+      },
+      {
+        $set: {
+          'verification.status': decision,
+          'verification.reviewedBy': req.user._id,
+          'verification.reviewedAt': new Date(),
+          ...(approving ? {} : { 'verification.rejectionReason': reason }),
+        },
+        ...(approving ? { $unset: { 'verification.rejectionReason': '' } } : {}),
+      },
+    );
+    if (!updated) return res.status(409).json(ALREADY_DECIDED);
+    return res.json({ verification: reviewDetail(await findReviewed(user._id)) });
   } catch (err) {
     return next(err);
   }
