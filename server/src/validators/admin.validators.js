@@ -1,4 +1,4 @@
-import { query } from 'express-validator';
+import { body, query } from 'express-validator';
 
 /** Statuses an admin can list: everyone who has sent documents. */
 export const QUEUE_STATUSES = ['pending', 'approved', 'rejected'];
@@ -17,4 +17,26 @@ export const verificationQueueRules = [
     .isIn(QUEUE_STATUSES)
     .withMessage('Status must be pending, approved or rejected'),
   pageRule,
+];
+
+export const REASON_MAX = 500;
+
+export const decisionRules = [
+  body('decision')
+    .isString()
+    .bail()
+    .isIn(['approved', 'rejected'])
+    .withMessage('Choose approve or reject'),
+  body('reason')
+    .if(body('decision').equals('rejected'))
+    .isString()
+    .withMessage('Say what needs to be fixed')
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage('Say what needs to be fixed')
+    .isLength({ max: REASON_MAX })
+    .withMessage(`Keep the note to ${REASON_MAX} characters or fewer`),
+  // The request the admin was looking at, so newer documents are never approved unseen.
+  body('submittedAt').optional({ values: 'null' }).isISO8601().withMessage('Reload the request'),
 ];

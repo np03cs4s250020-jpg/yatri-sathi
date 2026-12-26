@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { User } from '../src/models/index.js';
 import { createApp } from '../src/app.js';
 import { setPrivateStorage } from '../src/services/privateStorage.service.js';
 import { cookieOf, makeUser } from './helpers.js';
@@ -157,6 +158,97 @@ describe('GET /api/admin/verifications/:id/documents/:kind', () => {
       expect((await get(`${QUEUE}/${host.id}/documents/${kind}`)).status).toBe(404);
     }
     expect(signed).toEqual([]);
+  });
+});
+
+describe('PATCH /api/admin/verifications/:id (US-023)', () => {
+  const decide = (id, body, cookie = admin) =>
+    request(app).patch(`${QUEUE}/${id}`).set('Cookie', cookie).send(body);
+  const mine = (user) => get('/api/verification/me', cookieOf(user));
+
+  it('approves, records who decided and when, and tells the host', async () => {
+    const host = await pendingHost('Ram', new Date('2026-12-18T08:00:00Z'));
+    const before = Date.now();
+    const res = await decide(host.id, {
+      decision: 'approved',
+      submittedAt: '2026-12-18T08:00:00.000Z',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.verification).toMatchObject({
+      status: 'approved',
+      reviewedBy: 'Anil Shrestha',
+      rejectionReason: null,
+    });
+    const { verification } = await User.findById(host.id);
+    expect(String(verification.reviewedBy)).toBe(
+      String((await User.findOne({ role: 'admin' }))._id),
+    );
+    expect(verification.reviewedAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect((await mine(host)).body.verification.status).toBe('approved');
+    expect((await get(QUEUE)).body.counts).toEqual({ pending: 0, approved: 1, rejected: 0 });
+  });
+
+  it('rejects with a reason the guide can read and act on', async () => {
+    const guide = await pendingGuide();
+    const res = await decide(guide.id, {
+      decision: 'rejected',
+      reason: '  The licence photo is blurry.  ',
+    });
+    expect(res.status).toBe(200);
+    expect((await mine(guide)).body.verification).toMatchObject({
+      status: 'rejected',
+      rejectionReason: 'The licence photo is blurry.',
+    });
+  });
+
+  it.each([
+    [{ decision: 'rejected' }, 'Say what needs to be fixed'],
+    [{ decision: 'rejected', reason: '   ' }, 'Say what needs to be fixed'],
+    [{ decision: 'rejected', reason: 'x'.repeat(501) }, /500 characters/],
+    [{ decision: 'pending' }, 'Choose approve or reject'],
+    [{}, expect.any(String)],
+  ])('refuses %j and changes nothing', async (body, error) => {
+    const host = await pendingHost('Ram', new Date());
+    const res = await decide(host.id, body);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual(error instanceof RegExp ? expect.stringMatching(error) : error);
+    expect((await User.findById(host.id)).verification.status).toBe('pending');
+  });
+
+  it('decides each request once, even when two admins answer together', async () => {
+    const host = await pendingHost('Ram', new Date());
+    const both = await Promise.all([
+      decide(host.id, { decision: 'approved' }),
+      decide(host.id, { decision: 'rejected', reason: 'Not readable' }),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
+  it('does not decide on documents sent after the admin opened the request', async () => {
+    const host = await pendingHost('Ram', new Date('2026-12-20T08:00:00Z'));
+    const res = await decide(host.id, {
+      decision: 'approved',
+      submittedAt: '2026-12-18T08:00:00.000Z',
+    });
+    expect(res.status).toBe(409);
+    expect((await User.findById(host.id)).verification.status).toBe('pending');
+  });
+
+  it('will not approve a licence that has expired since it was sent', async () => {
+    const guide = await pendingGuide({ licenceExpiry: new Date('2026-01-31T00:00:00Z') });
+    const res = await decide(guide.id, { decision: 'approved' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/licence has expired/);
+    expect((await User.findById(guide.id)).verification.status).toBe('pending');
+  });
+
+  it('gives 404 when nothing was sent and 403 to anyone but an admin', async () => {
+    const newHost = await makeUser('host');
+    expect((await decide(newHost.id, { decision: 'approved' })).status).toBe(404);
+    const host = await pendingHost('Ram', new Date());
+    const own = await decide(host.id, { decision: 'approved' }, cookieOf(host));
+    expect(own.status).toBe(403);
+    expect((await User.findById(host.id)).verification.status).toBe('pending');
   });
 });
 

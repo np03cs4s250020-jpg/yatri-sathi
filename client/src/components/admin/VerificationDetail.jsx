@@ -1,6 +1,7 @@
 import { ROLE_LABELS } from '../../auth/roles.js';
 import { longDate, monthYear, shortDate } from '../../lib/verification.js';
 import { Avatar, Icon, Tag } from '../ui/index.js';
+import DecisionForm from './DecisionForm.jsx';
 import DocumentCard from './DocumentCard.jsx';
 
 const DOCUMENT_LABELS = {
@@ -16,7 +17,7 @@ function StatusTag({ v }) {
 }
 
 /** One person's request: who they are, their private documents and their licence. */
-export default function VerificationDetail({ verification: v }) {
+export default function VerificationDetail({ verification: v, onDecided }) {
   return (
     <section
       aria-labelledby="person-h"
@@ -66,6 +67,7 @@ export default function VerificationDetail({ verification: v }) {
           </span>
         </div>
       )}
+      {v.status === 'pending' && <DecisionForm verification={v} onDecided={onDecided} />}
       {v.status !== 'pending' && v.reviewedBy && (
         <span className="text-sm text-slate">
           Decided by {v.reviewedBy} on {shortDate(v.reviewedAt)}

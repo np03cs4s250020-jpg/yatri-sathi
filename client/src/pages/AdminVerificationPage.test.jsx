@@ -149,3 +149,72 @@ describe('verification queue (US-022)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Try again.');
   });
 });
+
+describe('approve or reject (US-023)', () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  /** Opens Ram's request; the API then answers PATCH with the decision and an empty queue. */
+  async function openRam() {
+    serverHas({ pending: [ram] });
+    renderWithAuth(routes, { at: '/admin/verification' });
+    await screen.findByRole('heading', { name: 'Ram Prajapati' });
+    api.patch.mockImplementation(async (url, body) => {
+      serverHas({ pending: [], [body.decision]: [{ ...ram, status: body.decision }] });
+      return { data: { verification: { ...detailOf(ram), status: body.decision } } };
+    });
+    return userEvent.setup();
+  }
+
+  it('approves once every check is ticked, then moves on', async () => {
+    const user = await openRam();
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Tick every check before you approve.');
+    expect(api.patch).not.toHaveBeenCalled();
+
+    for (const box of screen.getAllByRole('checkbox')) await user.click(box);
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(api.patch).toHaveBeenCalledWith('/admin/verifications/h1', {
+      decision: 'approved',
+      submittedAt: ram.submittedAt,
+    });
+    expect(await screen.findByText('Ram Prajapati is approved.')).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing to review/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approved · 1' })).toBeInTheDocument();
+  });
+
+  it('cannot reject without a note', async () => {
+    const user = await openRam();
+    const note = screen.getByLabelText(/Note to Ram/);
+    await user.type(note, '   ');
+    await user.click(screen.getByRole('button', { name: 'Reject with note' }));
+    expect(note).toHaveAccessibleDescription('Say what needs to be fixed');
+    expect(api.patch).not.toHaveBeenCalled();
+
+    await user.type(note, 'The photo is blurry.');
+    await user.click(screen.getByRole('button', { name: 'Reject with note' }));
+    expect(api.patch).toHaveBeenCalledWith('/admin/verifications/h1', {
+      decision: 'rejected',
+      reason: 'The photo is blurry.',
+      submittedAt: ram.submittedAt,
+    });
+    expect(await screen.findByText('Ram Prajapati will see your note.')).toBeInTheDocument();
+  });
+
+  it('shows the message when another admin was faster', async () => {
+    const user = await openRam();
+    api.patch.mockRejectedValue({
+      response: { status: 409, data: { error: 'This request has changed.' } },
+    });
+    await user.type(screen.getByLabelText(/Note to Ram/), 'Blurry');
+    await user.click(screen.getByRole('button', { name: 'Reject with note' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This request has changed.');
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+  });
+
+  it('has no decision to make on a decided request', async () => {
+    serverHas({ approved: [{ ...ram, status: 'approved', reviewedAt: daysAgo(1) }] });
+    renderWithAuth(routes, { at: '/admin/verification?status=approved' });
+    await screen.findByRole('heading', { name: 'Ram Prajapati' });
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+  });
+});
