@@ -6,6 +6,7 @@ import SettingsLayout from './components/layout/SettingsLayout.jsx';
 import SideShell from './components/layout/SideShell.jsx';
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx';
 import AdminQueuePage from './pages/AdminQueuePage.jsx';
+import AdminUsersPage from './pages/AdminUsersPage.jsx';
 import AdminVerificationPage from './pages/AdminVerificationPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx';
@@ -60,6 +61,7 @@ export default function App() {
             <Route element={<SideShell area="admin" />}>
               <Route path="/admin" element={<AdminDashboardPage />} />
               <Route path="/admin/verification" element={<AdminVerificationPage />} />
+              <Route path="/admin/users" element={<AdminUsersPage />} />
               <Route
                 path="/admin/listings"
                 element={<AdminQueuePage key="listings" queue="pendingListings" />}

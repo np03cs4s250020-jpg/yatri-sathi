@@ -1,4 +1,5 @@
 import { body, query } from 'express-validator';
+import { ROLES } from '../models/User.js';
 
 /** Statuses an admin can list: everyone who has sent documents. */
 export const QUEUE_STATUSES = ['pending', 'approved', 'rejected'];
@@ -39,4 +40,21 @@ export const decisionRules = [
     .withMessage(`Keep the note to ${REASON_MAX} characters or fewer`),
   // The request the admin was looking at, so newer documents are never approved unseen.
   body('submittedAt').optional({ values: 'null' }).isISO8601().withMessage('Reload the request'),
+];
+
+export const userSearchRules = [
+  query('q')
+    .optional()
+    .isString()
+    .isLength({ max: 100 })
+    .withMessage('Search with 100 characters or fewer'),
+  query('role').optional().isString().bail().isIn(ROLES).withMessage('Choose a role from the list'),
+  query('suspended').optional().isString().bail().isIn(['true']).withMessage('Use suspended=true'),
+  pageRule,
+];
+
+export const suspensionRules = [
+  body('suspended')
+    .isBoolean({ strict: true })
+    .withMessage('Say whether to suspend or reactivate the account'),
 ];

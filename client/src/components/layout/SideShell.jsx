@@ -20,6 +20,7 @@ const MENUS = {
   admin: [
     { icon: 'grid', label: 'Overview', to: '/admin', end: true },
     { icon: 'shield', label: 'Verification', to: '/admin/verification' },
+    { icon: 'users', label: 'Users', to: '/admin/users' },
     { icon: 'lock', label: 'Sign-in and security', to: '/admin/security' },
   ],
 };

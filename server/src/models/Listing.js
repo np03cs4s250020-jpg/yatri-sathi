@@ -4,6 +4,9 @@ import { hidePrivateFields } from './plugins.js';
 export const LISTING_TYPES = ['experience', 'trek'];
 export const LISTING_STATUSES = ['draft', 'pending', 'live', 'hidden'];
 
+/** What travellers can find. Every public query on listings must start from this. */
+export const PUBLIC_LISTING = Object.freeze({ status: 'live', ownerSuspended: { $ne: true } });
+
 const locationSchema = new mongoose.Schema(
   {
     area: { type: String, required: true, trim: true }, // approximate area shown to everyone
@@ -42,6 +45,8 @@ const listingSchema = new mongoose.Schema(
     festivals: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Festival' }], // confirmed by host
     suggestedFestivals: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Festival' }],
     status: { type: String, enum: LISTING_STATUSES, default: 'draft' },
+    // Set while the owner is suspended, so `status` is unchanged when they are reactivated.
+    ownerSuspended: { type: Boolean, default: false },
     ratingAverage: { type: Number, default: 0, min: 0, max: 5 },
     ratingCount: { type: Number, default: 0, min: 0 },
   },
