@@ -32,7 +32,8 @@ const verificationSchema = new mongoose.Schema(
     idDocBackKey: { type: String, select: false }, // back of the ID, for documents that have one
     submittedAt: Date, // when the documents were last sent for review
     licenceNo: { type: String, trim: true },
-    licenceExpiry: Date,
+    licenceExpiry: Date, // of the licence last sent, which may still be waiting for review
+    approvedLicenceExpiry: Date, // of the licence last approved: the badge depends on this one
     licenceDocKey: { type: String, select: false }, // private storage key
     rejectionReason: String,
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

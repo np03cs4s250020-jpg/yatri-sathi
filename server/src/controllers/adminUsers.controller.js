@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Listing from '../models/Listing.js';
 import User, { ROLES } from '../models/User.js';
+import { licenceState } from '../services/licence.service.js';
 import { pageInfo } from '../services/pagination.service.js';
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -17,6 +18,7 @@ function adminUserView(user) {
     joinedAt: user.createdAt,
     emailVerified: user.emailVerified,
     verificationStatus: user.verification?.status ?? 'none',
+    licenceState: user.role === 'guide' ? licenceState(user.verification) : null,
     twoStep: {
       enabled: Boolean(user.twoStep?.enabled),
       method: user.twoStep?.enabled ? user.twoStep.method : null,

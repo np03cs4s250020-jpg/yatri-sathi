@@ -496,6 +496,96 @@ describe('POST /api/verification: trekking guide licence (US-020)', () => {
   });
 });
 
+describe('renewing a licence (US-028)', () => {
+  let store;
+  beforeEach(() => {
+    store = fakePrivateStorage();
+    setPrivateStorage(store);
+  });
+
+  const inDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const approvedGuide = (days, over = {}) => {
+    const expiry = new Date(`${inDays(days)}T00:00:00Z`);
+    store.files.set('licences/old/licence.jpg', {});
+    return signedIn('guide', {
+      status: 'approved',
+      idDocKey: 'iddocs/old/front.jpg',
+      licenceDocKey: 'licences/old/licence.jpg',
+      licenceNo: 'TG-04417',
+      licenceExpiry: expiry,
+      approvedLicenceExpiry: expiry,
+      ...over,
+    });
+  };
+  const newPhoto = async () => ({ licence: [await photo(), 'new.jpg', 'image/jpeg'] });
+  const mine = async (cookie) =>
+    (await request(app).get('/api/verification/me').set('Cookie', cookie)).body.verification;
+
+  it('tells the guide when the licence is expiring or has expired', async () => {
+    const soon = await mine((await approvedGuide(20)).cookie);
+    expect(soon).toMatchObject({ canRenew: true, licence: { state: 'expiring' } });
+    expect([19, 20]).toContain(soon.licence.daysLeft); // Nepal may already be on the next day
+    expect(await mine((await approvedGuide(-5)).cookie)).toMatchObject({
+      canRenew: true,
+      licence: { state: 'expired' },
+    });
+    expect(await mine((await approvedGuide(200)).cookie)).toMatchObject({
+      canRenew: false,
+      licence: { state: 'valid' },
+    });
+  });
+
+  it('takes a renewed licence, keeping the ID and the approved expiry', async () => {
+    const { user, cookie } = await approvedGuide(20);
+    const res = await submit(cookie, await newPhoto(), licenceFields());
+    expect(res.status).toBe(201);
+    const { verification: v } = await withKeys(user._id);
+    expect(v.status).toBe('pending');
+    expect(v.idDocKey).toBe('iddocs/old/front.jpg');
+    expect(v.licenceDocKey).not.toBe('licences/old/licence.jpg');
+    expect(v.licenceExpiry.toISOString()).toMatch(inYears(2));
+    expect(v.approvedLicenceExpiry.toISOString()).toMatch(inDays(20));
+    expect((await submit(cookie, await newPhoto(), licenceFields())).status).toBe(409);
+  });
+
+  it('works after the licence has expired too', async () => {
+    const { cookie } = await approvedGuide(-5);
+    expect((await submit(cookie, await newPhoto(), licenceFields())).status).toBe(201);
+  });
+
+  it('refuses a renewal more than 30 days early', async () => {
+    const { cookie } = await approvedGuide(200);
+    const res = await submit(cookie, await newPhoto(), licenceFields());
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('You are already verified');
+  });
+
+  it('needs the new photo, a later expiry date and no new ID', async () => {
+    const { user, cookie } = await approvedGuide(20);
+    const noPhoto = await submit(cookie, {}, licenceFields());
+    expect(noPhoto.status).toBe(400);
+    expect(noPhoto.body.fields.licence).toBe('Upload a photo of your renewed licence');
+
+    const sameDate = await submit(
+      cookie,
+      await newPhoto(),
+      licenceFields({ licenceExpiry: inDays(20) }),
+    );
+    expect(sameDate.status).toBe(400);
+    expect(sameDate.body.fields.licenceExpiry).toMatch(/renewed licence/);
+
+    const newId = await submit(
+      cookie,
+      { ...(await newPhoto()), front: [await photo(), 'id.jpg', 'image/jpeg'] },
+      licenceFields(),
+    );
+    expect(newId.status).toBe(400);
+    expect(newId.body.error).toMatch(/ID is already checked/);
+    expect((await User.findById(user._id)).verification.status).toBe('approved');
+    expect(store.files.has('licences/old/licence.jpg')).toBe(true);
+  });
+});
+
 describe('GET /api/verification/me', () => {
   it('shows the status and rejection reason, never the keys', async () => {
     setPrivateStorage(fakePrivateStorage());

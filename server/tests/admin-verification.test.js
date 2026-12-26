@@ -188,6 +188,14 @@ describe('PATCH /api/admin/verifications/:id (US-023)', () => {
     expect((await get(QUEUE)).body.counts).toEqual({ pending: 0, approved: 1, rejected: 0 });
   });
 
+  it('gives a guide their badge once the licence is approved', async () => {
+    const guide = await pendingGuide();
+    const badge = async () => (await request(app).get(`/api/hosts/${guide.id}`)).body.host.badge;
+    expect(await badge()).toBeNull();
+    await decide(guide.id, { decision: 'approved' });
+    expect(await badge()).toEqual({ kind: 'guide', validUntil: '2032-03' });
+  });
+
   it('rejects with a reason the guide can read and act on', async () => {
     const guide = await pendingGuide();
     const res = await decide(guide.id, {
