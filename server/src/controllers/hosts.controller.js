@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import Listing from '../models/Listing.js';
+import Listing, { PUBLIC_LISTING } from '../models/Listing.js';
 import Review from '../models/Review.js';
 import User from '../models/User.js';
 import { badgeFor } from '../services/badge.service.js';
@@ -52,7 +52,9 @@ export async function getHost(req, res, next) {
     if (!user) return res.status(404).json(NOT_FOUND);
 
     const [listings, reviews] = await Promise.all([
-      Listing.find({ owner: user._id, status: 'live' }).sort({ createdAt: -1 }).limit(MAX_LISTINGS),
+      Listing.find({ ...PUBLIC_LISTING, owner: user._id })
+        .sort({ createdAt: -1 })
+        .limit(MAX_LISTINGS),
       reviewSummary(user._id),
     ]);
     return res.json({

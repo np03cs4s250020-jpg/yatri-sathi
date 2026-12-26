@@ -112,6 +112,9 @@ export default function AdminDashboardPage() {
                 <dd className="m-0 font-semibold">{total}</dd>
               </div>
             </dl>
+            <Link to="/admin/users" className="link self-start">
+              Find someone
+            </Link>
           </section>
         </>
       )}

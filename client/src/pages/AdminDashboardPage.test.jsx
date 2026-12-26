@@ -53,7 +53,9 @@ describe('admin overview (US-026)', () => {
     serverHas(none);
     renderWithAuth(routes, { at: '/admin' });
     expect(await screen.findAllByText('Nothing to review')).toHaveLength(4);
-    for (const link of screen.getAllByRole('link')) expect(link).toHaveTextContent('0');
+    for (const name of [/verification/, /Listings/, /disputes/, /reports/]) {
+      expect(screen.getByRole('link', { name })).toHaveTextContent('0');
+    }
   });
 
   it('a queue page says how much is waiting', async () => {
