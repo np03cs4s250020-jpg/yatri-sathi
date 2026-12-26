@@ -44,8 +44,10 @@ erDiagram
         string area "hosts and guides: general area, never the address"
         number experienceYears "hosts and guides"
         string[] regions "guides: trekking regions"
-        object verification "status, submittedAt, licenceNo, licenceExpiry, idDocKey (private), idDocBackKey (private), licenceDocKey (private), rejectionReason, reviewedBy, reviewedAt"
+        object verification "status, submittedAt, licenceNo, licenceExpiry, approvedLicenceExpiry, idDocKey (private), idDocBackKey (private), licenceDocKey (private), rejectionReason, reviewedBy, reviewedAt"
         boolean isSuspended
+        date suspendedAt
+        ObjectId suspendedBy FK
         number sessionVersion "bumped on password reset: older sessions stop working"
         boolean emailVerified
         object twoStep "enabled, method (email|totp), totpSecret (private, encrypted), backupCodes (private, hashed), trustVersion"
@@ -86,6 +88,7 @@ erDiagram
         ObjectId[] festivals FK "confirmed"
         ObjectId[] suggestedFestivals FK
         string status "draft|pending|live|hidden"
+        boolean ownerSuspended
         number ratingAverage
         number ratingCount
     }

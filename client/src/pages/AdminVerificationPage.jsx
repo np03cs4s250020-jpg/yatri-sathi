@@ -130,7 +130,13 @@ export default function AdminVerificationPage() {
                       </span>
                     </span>
                     <span className="flex flex-col items-end text-[13px] leading-tight">
-                      <b>{item.role === 'guide' ? 'ID + licence' : 'ID'}</b>
+                      <b>
+                        {item.renewal
+                          ? 'Licence renewal'
+                          : item.role === 'guide'
+                            ? 'ID + licence'
+                            : 'ID'}
+                      </b>
                       <span className="text-slate">
                         {status === 'pending'
                           ? waitingFor(item.submittedAt)

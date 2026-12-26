@@ -30,11 +30,13 @@ const STEPS = {
 };
 
 /** Problems the browser can spot before sending; the server checks everything again. */
-function licenceProblems({ number, expiry }) {
+function licenceProblems({ number, expiry }, approvedUntil) {
   const problems = {};
   if (!number.trim()) problems.licenceNo = 'Enter your licence number';
   if (!expiry) problems.licenceExpiry = 'Enter the expiry date';
   else if (expiry < todayYmd()) problems.licenceExpiry = 'Licence has expired';
+  else if (approvedUntil && expiry <= approvedUntil)
+    problems.licenceExpiry = 'Enter the expiry date of your renewed licence';
   return problems;
 }
 
@@ -57,7 +59,7 @@ function SectionHead({ id, title, subtitle, tag }) {
 
 /**
  * /host/verification — hosts send their ID for review (US-019); guides also send their trekking
- * licence (US-020).
+ * licence (US-020). Once approved, a guide comes back here to send a renewed licence (US-028).
  */
 export default function VerificationPage() {
   const { user, setUser } = useAuth();
@@ -79,7 +81,8 @@ export default function VerificationPage() {
         setVerification(data.verification);
         setLicence({
           number: data.verification.licence?.number ?? '',
-          expiry: data.verification.licence?.expiry ?? '',
+          // A renewed licence has a new date, so the old one is not filled in.
+          expiry: data.verification.canRenew ? '' : (data.verification.licence?.expiry ?? ''),
         });
       })
       .catch((err) => live && setLoadError(formError(err).message));
@@ -87,6 +90,9 @@ export default function VerificationPage() {
       live = false;
     };
   }, []);
+
+  // Approved before: the ID stays as checked and only the licence is sent again.
+  const renewal = Boolean(verification?.licence?.approvedUntil);
 
   function choose(field, file) {
     const problem = documentProblem(file);
@@ -104,12 +110,12 @@ export default function VerificationPage() {
     e.preventDefault();
     // After a rejection, documents already on file are kept unless replaced.
     const problems = {};
-    if (!files.front && (files.back || !verification.idDocument.front)) {
+    if (!renewal && !files.front && (files.back || !verification.idDocument.front)) {
       problems.front = 'Upload the front of your ID';
     }
     if (isGuide) {
-      Object.assign(problems, licenceProblems(licence));
-      if (!files.licence && !verification.licence?.document) {
+      Object.assign(problems, licenceProblems(licence, verification.licence?.approvedUntil));
+      if (!files.licence && (!verification.licence?.document || verification.canRenew)) {
         problems.licence = 'Upload a photo of your licence';
       }
     }
@@ -134,9 +140,11 @@ export default function VerificationPage() {
       setFiles({ front: null, back: null, licence: null });
       setMessage({
         tone: 'success',
-        text: isGuide
-          ? 'Thanks, your ID and licence are with our team for review.'
-          : 'Thanks, your ID is with our team for review.',
+        text: renewal
+          ? 'Thanks, your renewed licence is with our team for review.'
+          : isGuide
+            ? 'Thanks, your ID and licence are with our team for review.'
+            : 'Thanks, your ID is with our team for review.',
       });
     } catch (err) {
       const { message: text, fields } = formError(err);
@@ -148,7 +156,7 @@ export default function VerificationPage() {
   }
 
   const v = verification;
-  const canSend = v && ['none', 'rejected'].includes(v.status);
+  const canSend = v && (['none', 'rejected'].includes(v.status) || v.canRenew);
   const sentAt = v?.submittedAt ? shortDate(v.submittedAt) : null;
   const onFile = (has) => (has ? sentAt : null);
 
@@ -187,9 +195,14 @@ export default function VerificationPage() {
               id="id-heading"
               title="Government ID"
               subtitle="Citizenship certificate or passport"
-              tag={v && statusTag(v)}
+              tag={v && (renewal ? <Tag tone="success">Checked</Tag> : statusTag(v))}
             />
-            {v && (
+            {renewal && (
+              <p className="m-0 text-sm text-ink-2">
+                Your ID is already checked, so there is nothing to send again.
+              </p>
+            )}
+            {v && !renewal && (
               <div className="flex flex-col gap-4 sm:flex-row">
                 <DocumentTile
                   label="Front of your ID"
@@ -218,8 +231,24 @@ export default function VerificationPage() {
                 id="licence-heading"
                 title="Trekking guide licence"
                 subtitle="Issued by the Department of Tourism"
-                tag={statusTag(v)}
+                tag={
+                  v.canRenew ? (
+                    <Tag tone="warning">
+                      {v.licence.state === 'expired' ? 'Expired' : 'Expires'}{' '}
+                      {longDate(v.licence.approvedUntil)}
+                    </Tag>
+                  ) : (
+                    statusTag(v)
+                  )
+                }
               />
+              {v.canRenew && (
+                <p className="m-0 text-sm text-ink-2">
+                  {v.licence.state === 'expired'
+                    ? 'Send your renewed licence to get your badge back.'
+                    : 'Send your renewed licence. Your badge stays while we check it, until the old licence expires.'}
+                </p>
+              )}
               {canSend ? (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Input
@@ -259,7 +288,7 @@ export default function VerificationPage() {
                 label="Licence photo"
                 file={files.licence}
                 error={errors.licence}
-                sentAt={onFile(v.licence?.document)}
+                sentAt={v.canRenew ? null : onFile(v.licence?.document)}
                 onChoose={canSend ? (f) => choose('licence', f) : undefined}
               />
             </section>

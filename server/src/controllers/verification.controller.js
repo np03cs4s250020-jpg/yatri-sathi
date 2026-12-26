@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import User from '../models/User.js';
 import { prepareDocument } from '../services/document.service.js';
+import { canRenew, daysLeft, licenceState } from '../services/licence.service.js';
 import { privateStorage } from '../services/privateStorage.service.js';
 import { publicUser } from './auth.controller.js';
 
@@ -24,8 +25,13 @@ export function ownVerification(user) {
             number: v.licenceNo || null,
             expiry: dateOnly(v.licenceExpiry),
             document: Boolean(v.licenceDocKey),
+            // About the licence our team last approved (US-028); null before the first approval.
+            state: licenceState(v),
+            approvedUntil: dateOnly(v.approvedLicenceExpiry),
+            daysLeft: v.approvedLicenceExpiry ? daysLeft(v.approvedLicenceExpiry) : null,
           }
         : null,
+    canRenew: canRenew(user),
   };
 }
 
@@ -54,13 +60,16 @@ export async function getMine(req, res, next) {
   }
 }
 
-/** Stops a second request before its upload is read: one at a time, and none once approved. */
+/**
+ * Stops a second request before its upload is read: one at a time, and none once approved, except a guide
+ * whose licence is about to expire or has expired.
+ */
 export function canSubmit(req, res, next) {
   const status = req.user.verification?.status || 'none';
   if (status === 'pending') {
     return res.status(409).json({ error: 'Your documents are already being reviewed' });
   }
-  if (status === 'approved') {
+  if (status === 'approved' && !canRenew(req.user)) {
     return res.status(409).json({ error: 'You are already verified' });
   }
   return next();
@@ -75,6 +84,9 @@ const PREFIX = { front: 'iddocs', back: 'iddocs', licence: 'licences' };
  *
  * After a rejection, a document that is not sent again is kept, so a guide whose licence photo
  * was blurry only uploads the licence. A new front replaces the whole ID (front and back).
+ *
+ * A guide who was approved before sends only a renewed licence (US-028): their ID stays as checked,
+ * so the badge they keep during the review always belongs to the person we checked.
  */
 export async function submitRequest(req, res, next) {
   const stored = [];
@@ -92,11 +104,26 @@ export async function submitRequest(req, res, next) {
       return res.status(400).json({ error: 'Only trekking guides add a licence' });
     }
 
+    const renewing = isGuide && Boolean(prev.approvedLicenceExpiry);
+    if (renewing && (files.front || files.back)) {
+      return res
+        .status(400)
+        .json({ error: 'Your ID is already checked. Send only your renewed licence.' });
+    }
+
     const fields = {};
     if (!files.front && (files.back || !prev.idDocKey))
       fields.front = 'Upload the front of your ID';
     if (isGuide && !files.licence && !prev.licenceDocKey) {
       fields.licence = 'Upload a photo of your licence';
+    }
+    if (renewing) {
+      if (!files.licence && prev.status === 'approved') {
+        fields.licence = 'Upload a photo of your renewed licence';
+      }
+      if (req.body.licenceExpiry <= dateOnly(prev.approvedLicenceExpiry)) {
+        fields.licenceExpiry = 'Enter the expiry date of your renewed licence';
+      }
     }
     if (Object.keys(fields).length) {
       return res.status(400).json({ error: Object.values(fields)[0], fields });
@@ -129,7 +156,10 @@ export async function submitRequest(req, res, next) {
 
     // Only moves to pending if nothing was submitted meanwhile (two tabs, a double click).
     const user = await User.findOneAndUpdate(
-      { _id: req.user._id, 'verification.status': { $in: CAN_SUBMIT } },
+      {
+        _id: req.user._id,
+        'verification.status': { $in: renewing ? [...CAN_SUBMIT, 'approved'] : CAN_SUBMIT },
+      },
       {
         $set: {
           'verification.status': 'pending',

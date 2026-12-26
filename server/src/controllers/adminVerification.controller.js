@@ -26,6 +26,8 @@ function queueItem(user) {
     status: v.status,
     submittedAt: v.submittedAt || null,
     reviewedAt: v.reviewedAt || null,
+    // Only the licence is new: this guide was approved before.
+    renewal: v.status !== 'approved' && Boolean(v.approvedLicenceExpiry),
   };
 }
 
@@ -148,6 +150,9 @@ export async function decideVerification(req, res, next) {
           'verification.reviewedBy': req.user._id,
           'verification.reviewedAt': new Date(),
           ...(approving ? {} : { 'verification.rejectionReason': reason }),
+          ...(approving && user.role === 'guide'
+            ? { 'verification.approvedLicenceExpiry': v.licenceExpiry }
+            : {}),
         },
         ...(approving ? { $unset: { 'verification.rejectionReason': '' } } : {}),
       },

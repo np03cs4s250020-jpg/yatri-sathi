@@ -352,3 +352,67 @@ describe('host dashboard link', () => {
     expect(screen.queryByRole('link', { name: /Get verified/ })).not.toBeInTheDocument();
   });
 });
+
+describe('renewing a licence (US-028)', () => {
+  beforeEach(() => vi.resetAllMocks());
+  const approvedUntil = `${new Date().getFullYear()}-01-18`;
+  const expired = mine({
+    status: 'approved',
+    canRenew: true,
+    idDocument: { front: true, back: false },
+    licence: {
+      number: 'TG-04417',
+      expiry: approvedUntil,
+      document: true,
+      state: 'expired',
+      approvedUntil,
+      daysLeft: -4,
+    },
+  });
+
+  it('asks only for the renewed licence and its new date', async () => {
+    serverHas(guide('approved'), expired);
+    api.post.mockResolvedValueOnce({
+      data: {
+        user: guide('pending'),
+        verification: {
+          ...expired,
+          status: 'pending',
+          canRenew: false,
+          submittedAt: '2026-12-26T09:00:00Z',
+        },
+      },
+    });
+    renderWithAuth(routes, { at: '/host/verification' });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText(/Your ID is already checked/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Front of your ID/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Licence number/)).toHaveValue('TG-04417');
+    const date = screen.getByLabelText(/Expiry date/);
+    expect(date).toHaveValue('');
+
+    await user.type(date, nextYear);
+    await user.click(screen.getByRole('button', { name: 'Send for review' }));
+    expect(screen.getByText('Upload a photo of your licence')).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+
+    await user.upload(screen.getByLabelText(/Licence photo/), jpg('new.jpg'));
+    await user.click(screen.getByRole('button', { name: 'Send for review' }));
+    const sent = api.post.mock.calls[0][1];
+    expect([...sent.keys()].sort()).toEqual(['licence', 'licenceExpiry', 'licenceNo']);
+    expect(await screen.findByText(/renewed licence is with our team/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send for review' })).not.toBeInTheDocument();
+  });
+
+  it('has nothing to send while the licence has time left', async () => {
+    serverHas(guide('approved'), {
+      ...expired,
+      canRenew: false,
+      licence: { ...expired.licence, state: 'valid', approvedUntil: '2032-03-31', daysLeft: 1900 },
+    });
+    renderWithAuth(routes, { at: '/host/verification' });
+    expect(await screen.findByText('TG-04417')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send for review' })).not.toBeInTheDocument();
+  });
+});

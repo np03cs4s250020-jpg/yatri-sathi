@@ -58,6 +58,7 @@ const guideFields = {
     licenceDocKey: 'licences/d/licence.jpg',
     licenceNo: 'TG-04417',
     licenceExpiry: new Date('2032-03-31T00:00:00Z'),
+    approvedLicenceExpiry: new Date('2032-03-31T00:00:00Z'),
   },
 };
 
@@ -130,6 +131,14 @@ describe('GET /api/hosts/:id (US-025)', () => {
     await review(a, 1, { hidden: true });
     const res = await profile(host.id);
     expect(res.body.host.reviews).toEqual({ count: 3, average: 4.7 });
+  });
+
+  it('drops a guide’s badge once the licence has expired (US-028)', async () => {
+    const expired = new Date('2026-01-31T00:00:00Z');
+    const guide = await makeUser('guide', {
+      verification: { status: 'approved', licenceExpiry: expired, approvedLicenceExpiry: expired },
+    });
+    expect((await profile(guide.id)).body.host.badge).toBeNull();
   });
 
   it.each(['none', 'pending', 'rejected'])('has no badge while %s', async (status) => {

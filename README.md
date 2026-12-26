@@ -167,9 +167,25 @@ Visitors can sign up as a **traveller**, **cultural host** or **trekking guide**
 | `POST /api/auth/two-step/setup/confirm` | Signed in            | Confirm with the first code; returns 10 backup codes once     |
 | `POST /api/auth/two-step/backup-codes`  | Signed in (password) | Replace the backup codes                                      |
 | `POST /api/auth/two-step/disable`       | Traveller (password) | Turn two-step off                                             |
-| `GET /api/admin/summary`                | Admin                | User counts and verification queue                            |
+| `GET /api/admin/summary`                | Admin                | User counts and what is waiting in each queue                 |
+| `GET /api/admin/verifications`          | Admin                | Verification requests by status, waiting ones oldest first    |
+| `GET /api/admin/verifications/:id`      | Admin                | One request; add `/documents/:kind` for a 5-minute link       |
+| `PATCH /api/admin/verifications/:id`    | Admin                | Approve, or reject with a reason                              |
+| `GET /api/admin/users`                  | Admin                | Search by name or email, filter by role or suspended          |
+| `PATCH /api/admin/users/:id/suspension` | Admin                | Suspend or reactivate an account                              |
+| `GET /api/verification/me`              | Host, guide          | Their own verification status and licence expiry              |
+| `POST /api/verification`                | Host, guide          | Send an ID, a guide licence or a renewed licence              |
+| `GET /api/hosts/:id`                    | Anyone               | A host's or guide's public profile                            |
 
 The session is a JWT in an HTTP-only, Secure, SameSite cookie. Protected endpoints use the `requireAuth` and `requireRole(...)` middleware in `server/src/middleware/auth.middleware.js`.
+
+### Verification and badges
+
+- Hosts send their ID and guides also send their licence. Documents go to private storage; admins open them through links that stop working after 5 minutes.
+- Each request is decided once. The admin who decided and the time are saved, and a rejection always has a reason that the host or guide can read.
+- An approved host shows **Verified host** and an approved guide **Licence verified** with the expiry month. The licence number and the documents are never public.
+- A guide's badge is checked on every read against the last licence an admin approved. It disappears the day after that licence expires (Nepal time). From 30 days before, the guide is reminded and can send a renewed licence; the badge stays while the renewal is reviewed, until the old licence expires.
+- Suspending an account signs the person out everywhere, refuses their sign-in and hides their profile and listings. Reactivating restores the listings that were live. Admins can't suspend themselves or each other.
 
 ### Two-step sign-in
 

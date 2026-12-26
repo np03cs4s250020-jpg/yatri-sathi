@@ -35,7 +35,10 @@ export default function VerificationDetail({ verification: v, onDecided }) {
             </span>
           </span>
         </div>
-        <StatusTag v={v} />
+        <span className="flex flex-wrap gap-2">
+          {v.renewal && <Tag>Licence renewal</Tag>}
+          <StatusTag v={v} />
+        </span>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">

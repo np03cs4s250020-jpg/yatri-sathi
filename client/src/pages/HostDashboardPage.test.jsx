@@ -130,3 +130,68 @@ describe('verification status card (US-021)', () => {
     expect(c.queryByText('Pending review')).not.toBeInTheDocument();
   });
 });
+
+describe('licence expiry on the dashboard (US-028)', () => {
+  beforeEach(() => vi.resetAllMocks());
+  const card = async () =>
+    within((await screen.findByRole('heading', { name: 'Verification' })).closest('section'));
+  const licence = (over) => ({
+    number: 'TG-04417',
+    document: true,
+    approvedUntil: '2027-01-18',
+    ...over,
+  });
+
+  it('reminds a guide 30 days before and links to the renewal', async () => {
+    signedInAs(asha('approved', 'guide'), {
+      canRenew: true,
+      licence: licence({ state: 'expiring', daysLeft: 23 }),
+    });
+    renderWithAuth(routes, { at: '/host' });
+    const c = await card();
+    expect(await c.findByText('Your licence expires in 23 days')).toBeInTheDocument();
+    expect(c.getByText('Verified')).toBeInTheDocument();
+    expect(c.getByRole('link', { name: 'Upload renewed licence' })).toHaveAttribute(
+      'href',
+      '/host/verification',
+    );
+  });
+
+  it('asks for a renewed licence once it has expired', async () => {
+    signedInAs(asha('approved', 'guide'), {
+      canRenew: true,
+      reviewedAt: '2026-01-03T09:00:00Z',
+      licence: licence({ state: 'expired', daysLeft: -4 }),
+    });
+    renderWithAuth(routes, { at: '/host' });
+    const c = await card();
+    expect(await c.findByText('Licence expired')).toBeInTheDocument();
+    expect(c.getByText(/no longer see your licence badge/)).toBeInTheDocument();
+    expect(c.queryByText('Verified')).not.toBeInTheDocument();
+    expect(c.getByRole('link', { name: 'Upload renewed licence' })).toBeInTheDocument();
+  });
+
+  it('says the badge stays while a renewal is checked', async () => {
+    signedInAs(asha('pending', 'guide'), {
+      canRenew: false,
+      licence: licence({ state: 'expiring', daysLeft: 23 }),
+    });
+    renderWithAuth(routes, { at: '/host' });
+    const c = await card();
+    expect(
+      await c.findByText('Travellers still see your badge until 18 Jan 2027.'),
+    ).toBeInTheDocument();
+    expect(c.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('says nothing about a licence with time left', async () => {
+    signedInAs(asha('approved', 'guide'), {
+      canRenew: false,
+      licence: licence({ state: 'valid', daysLeft: 400 }),
+    });
+    renderWithAuth(routes, { at: '/host' });
+    const c = await card();
+    expect(await c.findByText('Verified')).toBeInTheDocument();
+    expect(c.queryByText(/expires/)).not.toBeInTheDocument();
+  });
+});

@@ -4,7 +4,7 @@ import { ROLE_LABELS } from '../auth/roles.js';
 import { Sathi } from '../components/brand/index.js';
 import { ButtonLink, Icon, Tag } from '../components/ui/index.js';
 import api from '../lib/api.js';
-import { shortDate } from '../lib/verification.js';
+import { longDate, shortDate } from '../lib/verification.js';
 
 const STATUS = {
   none: {
@@ -25,6 +25,22 @@ const STATUS = {
   },
 };
 
+const LICENCE_EXPIRED = {
+  tag: <Tag tone="warning">Licence expired</Tag>,
+  text: 'Travellers no longer see your licence badge. Upload your renewed licence to get it back.',
+};
+
+/** "today", "tomorrow" or "in 12 days" */
+const inDays = (n) => (n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+
+/** What the badge does while a renewal is checked or sent back (US-028). */
+function renewalNote({ status, licence }) {
+  if (!licence?.approvedUntil || status === 'approved') return null;
+  return licence.state === 'expired'
+    ? 'Your badge comes back once your renewed licence is approved.'
+    : `Travellers still see your badge until ${longDate(licence.approvedUntil)}.`;
+}
+
 const today = () =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(
     new Date(),
@@ -32,7 +48,10 @@ const today = () =>
 
 /** The status card (US-021): what to do next, with the team's note after a rejection. */
 function VerificationCard({ verification: v }) {
-  const status = STATUS[v.status] ?? STATUS.none;
+  const expired = v.status === 'approved' && v.licence?.state === 'expired';
+  const expiring = v.status === 'approved' && v.licence?.state === 'expiring';
+  const status = expired ? LICENCE_EXPIRED : (STATUS[v.status] ?? STATUS.none);
+  const note = renewalNote(v);
   return (
     <section
       aria-labelledby="verify-heading"
@@ -45,13 +64,23 @@ function VerificationCard({ verification: v }) {
         {status.tag}
       </div>
       <p className="m-0 text-[15px] text-ink-2">{status.text}</p>
+      {note && <p className="m-0 text-[15px] text-ink-2">{note}</p>}
+      {expiring && (
+        <div className="flex items-start gap-3 rounded-2xl bg-warning-tint px-4 py-3.5">
+          <Icon name="alert" size={20} className="mt-0.5 text-warning" />
+          <span className="text-sm">
+            <b>Your licence expires {inDays(v.licence.daysLeft)}</b> (
+            {longDate(v.licence.approvedUntil)}). Send your renewed licence now to keep your badge.
+          </span>
+        </div>
+      )}
       {v.status === 'pending' && v.submittedAt && (
         <span className="flex items-center gap-2 text-sm">
           <Icon name="doc" size={18} className="text-slate" />
           Sent {shortDate(v.submittedAt)}
         </span>
       )}
-      {v.status === 'approved' && v.reviewedAt && (
+      {v.status === 'approved' && !expired && v.reviewedAt && (
         <span className="flex items-center gap-2 text-sm">
           <Icon name="check" size={18} className="text-success" />
           Approved · {shortDate(v.reviewedAt)}
@@ -66,10 +95,14 @@ function VerificationCard({ verification: v }) {
           </span>
         </div>
       )}
-      {(v.status === 'none' || v.status === 'rejected') && (
+      {(v.status === 'none' || v.status === 'rejected' || v.canRenew) && (
         <ButtonLink to="/host/verification" variant="dark" size="sm" className="self-start">
           <Icon name="upload" size={18} />
-          {v.status === 'rejected' ? 'Upload again' : 'Get verified'}
+          {v.canRenew
+            ? 'Upload renewed licence'
+            : v.status === 'rejected'
+              ? 'Upload again'
+              : 'Get verified'}
         </ButtonLink>
       )}
     </section>
