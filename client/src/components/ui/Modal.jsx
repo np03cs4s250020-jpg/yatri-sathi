@@ -5,7 +5,7 @@ import Icon from './Icon.jsx';
  * Accessible modal built on the native <dialog> element:
  * focus is trapped inside, Escape closes it, and focus returns to the opener.
  */
-export default function Modal({ open, onClose, title, children }) {
+export default function Modal({ open, onClose, title, wide = false, children }) {
   const ref = useRef(null);
   const titleId = useId();
 
@@ -25,7 +25,10 @@ export default function Modal({ open, onClose, title, children }) {
         e.preventDefault();
         onClose?.();
       }}
-      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-card bg-white p-0 text-midnight shadow-[0_18px_40px_rgb(11_22_32/0.14)] backdrop:bg-midnight/55"
+      className={[
+        'm-auto rounded-card bg-white p-0 text-midnight shadow-[0_18px_40px_rgb(11_22_32/0.14)] backdrop:bg-midnight/55',
+        wide ? 'w-[min(60rem,calc(100%-2rem))]' : 'w-[min(32rem,calc(100%-2rem))]',
+      ].join(' ')}
     >
       <div className="flex items-start justify-between gap-4 px-7 pt-6">
         <h2 id={titleId} className="m-0 text-[26px] leading-tight font-semibold">

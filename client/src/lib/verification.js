@@ -31,3 +31,19 @@ export function todayYmd(now = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+/** "Mar 2028" from a date or "2028-03-31". */
+export const monthYear = (value) =>
+  value
+    ? new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
+        new Date(value),
+      )
+    : '';
+
+/** "Sent today", "1 day waiting", "3 days waiting" */
+export function waitingFor(submittedAt, now = Date.now()) {
+  if (!submittedAt) return 'Waiting';
+  const days = Math.floor((now - new Date(submittedAt).getTime()) / 86_400_000);
+  if (days < 1) return 'Sent today';
+  return `${days} ${days === 1 ? 'day' : 'days'} waiting`;
+}
