@@ -7,6 +7,7 @@ import healthRoutes from './routes/health.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import userRoutes from './routes/users.routes.js';
+import hostRoutes from './routes/hosts.routes.js';
 import verificationRoutes from './routes/verification.routes.js';
 import privateFileRoutes from './routes/privateFiles.routes.js';
 import { notFound, errorHandler } from './middleware/error.middleware.js';
@@ -63,6 +64,7 @@ export function createApp({
   app.use('/api/auth', createAuthRouter());
   app.use('/api/admin', adminRoutes);
   app.use('/api/users', userRoutes);
+  app.use('/api/hosts', hostRoutes);
   app.use('/api/verification', verificationRoutes);
   // Signed, expiring links to private documents when they are stored on this server.
   if (privateDriverName() === 'local') app.use(PRIVATE_FILES_ROUTE, privateFileRoutes);
