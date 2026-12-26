@@ -387,6 +387,7 @@ describe('renewing a licence (US-028)', () => {
     const user = userEvent.setup();
 
     expect(await screen.findByText(/Your ID is already checked/)).toBeInTheDocument();
+    expect(screen.getByText('You upload your renewed licence.')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Front of your ID/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Licence number/)).toHaveValue('TG-04417');
     const date = screen.getByLabelText(/Expiry date/);

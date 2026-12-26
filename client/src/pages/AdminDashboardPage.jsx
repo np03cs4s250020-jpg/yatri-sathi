@@ -88,7 +88,7 @@ export default function AdminDashboardPage() {
 
       {summary && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {QUEUES.map((queue) => (
               <QueueCard key={queue.count} queue={queue} summary={summary} />
             ))}

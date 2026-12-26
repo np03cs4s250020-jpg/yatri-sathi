@@ -4,6 +4,7 @@ const VARIANTS = {
   outline:
     'bg-white text-midnight shadow-[inset_0_0_0_1.5px_var(--color-line-strong)] hover:bg-mist',
   festival: 'bg-marigold text-midnight hover:brightness-95',
+  danger: 'bg-white text-error shadow-[inset_0_0_0_1.5px_var(--color-error)] hover:bg-error-tint',
   ghost: 'bg-transparent text-midnight hover:bg-mist',
 };
 
