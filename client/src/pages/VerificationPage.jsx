@@ -25,7 +25,7 @@ const STEPS = {
   guide: [
     'You upload your ID and licence.',
     'Our team checks the licence number and expiry by hand, usually in 2 working days.',
-    'Once approved, your treks can go live with a “Licence checked” badge.',
+    'Once approved, your treks can go live with a “Licence verified” badge.',
   ],
 };
 
