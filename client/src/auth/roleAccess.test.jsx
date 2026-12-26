@@ -37,7 +37,14 @@ function signedInAs(role) {
           },
         })
       : Promise.resolve({
-          data: { users: { traveller: 3, host: 2, guide: 1, admin: 1 }, pendingVerification: 2 },
+          data: {
+            users: { traveller: 3, host: 2, guide: 1, admin: 1 },
+            pendingVerification: 2,
+            overdueVerification: 1,
+            pendingListings: 0,
+            openDisputes: 0,
+            openReports: 0,
+          },
         }),
   );
 }
@@ -67,6 +74,6 @@ describe('role-based pages', () => {
     expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument();
     expect(await screen.findByText('Cultural hosts')).toBeInTheDocument();
     expect(screen.getByText('Everyone').nextSibling).toHaveTextContent('7');
-    expect(screen.getByText('2 waiting for review.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Waiting for verification/ })).toHaveTextContent('2');
   });
 });
