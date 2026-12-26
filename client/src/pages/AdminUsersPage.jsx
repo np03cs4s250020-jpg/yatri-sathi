@@ -107,11 +107,11 @@ export default function AdminUsersPage() {
         <div
           className={[
             'grid items-start gap-5',
-            selected ? '2xl:grid-cols-[minmax(0,1fr)_340px]' : '',
+            selected ? 'min-[1440px]:grid-cols-[minmax(0,1fr)_316px]' : '',
           ].join(' ')}
         >
           {selected && (
-            <div className="2xl:order-2">
+            <div className="min-[1440px]:order-2">
               <UserPanel
                 key={selected.id}
                 user={selected}

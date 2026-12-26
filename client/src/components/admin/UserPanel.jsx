@@ -85,12 +85,7 @@ export default function UserPanel({ user: u, isSelf, onChanged }) {
             {busy ? 'Reactivating…' : 'Reactivate account'}
           </Button>
         ) : (
-          <Button
-            variant="outline"
-            block
-            className="text-error shadow-[inset_0_0_0_1.5px_var(--color-error)]"
-            onClick={() => setConfirming(true)}
-          >
+          <Button variant="danger" block onClick={() => setConfirming(true)}>
             Suspend account
           </Button>
         )}

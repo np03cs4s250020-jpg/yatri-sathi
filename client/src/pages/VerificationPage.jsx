@@ -27,6 +27,11 @@ const STEPS = {
     'Our team checks the licence number and expiry by hand, usually in 2 working days.',
     'Once approved, your treks can go live with a “Licence verified” badge.',
   ],
+  renewal: [
+    'You upload your renewed licence.',
+    'Our team checks the licence number and expiry by hand, usually in 2 working days.',
+    'Once approved, your “Licence verified” badge shows the new expiry month.',
+  ],
 };
 
 /** Problems the browser can spot before sending; the server checks everything again. */
@@ -307,7 +312,7 @@ export default function VerificationPage() {
           <div className="flex flex-col gap-3 rounded-card bg-mist p-[22px]">
             <h2 className="m-0 text-xl font-semibold tracking-[-0.02em]">What happens</h2>
             <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm">
-              {STEPS[isGuide ? 'guide' : 'host'].map((step, i) => (
+              {STEPS[renewal ? 'renewal' : isGuide ? 'guide' : 'host'].map((step, i) => (
                 <li key={step} className="flex items-start gap-3">
                   <span
                     aria-hidden="true"
