@@ -1,6 +1,12 @@
 import request from 'supertest';
+import { User } from '../src/models/index.js';
 import { outbox } from '../src/services/email.service.js';
-import { AUTH_COOKIE, CHALLENGE_COOKIE, TRUSTED_COOKIE } from '../src/services/token.service.js';
+import {
+  AUTH_COOKIE,
+  CHALLENGE_COOKIE,
+  TRUSTED_COOKIE,
+  setAuthCookie,
+} from '../src/services/token.service.js';
 
 /** Returns cookie `name` from a response as "name=value", ready to send back in a Cookie header. */
 export function cookieFrom(res, name) {
@@ -36,4 +42,30 @@ export async function signUp(app, details = validTraveller) {
     .post('/api/auth/two-step/verify')
     .set('Cookie', challengeCookie(reg))
     .send({ code: lastCode(details.email.toLowerCase()) });
+}
+
+let made = 0;
+
+/** Saves a user with the given role, with two-step already on where the role needs it. */
+export async function makeUser(role = 'traveller', fields = {}) {
+  made += 1;
+  const user = new User({
+    name: `${role} user`,
+    email: `${role}-${made}@example.com`,
+    country: 'Nepal',
+    role,
+    emailVerified: true,
+    twoStep: role === 'traveller' ? {} : { enabled: true, method: 'email' },
+    ...fields,
+  });
+  user.password = 'correct-horse-1';
+  await user.save();
+  return user;
+}
+
+/** The Cookie header of a signed-in `user`. */
+export function cookieOf(user) {
+  let header;
+  setAuthCookie({ cookie: (name, value) => (header = `${name}=${value}`) }, user);
+  return header;
 }

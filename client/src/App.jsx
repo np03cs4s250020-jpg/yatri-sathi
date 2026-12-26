@@ -5,6 +5,7 @@ import Layout from './components/layout/Layout.jsx';
 import SettingsLayout from './components/layout/SettingsLayout.jsx';
 import SideShell from './components/layout/SideShell.jsx';
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx';
+import AdminVerificationPage from './pages/AdminVerificationPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import HostDashboardPage from './pages/HostDashboardPage.jsx';
@@ -53,6 +54,7 @@ export default function App() {
           <Route element={<ProtectedRoute roles={['admin']} />}>
             <Route element={<SideShell area="admin" />}>
               <Route path="/admin" element={<AdminDashboardPage />} />
+              <Route path="/admin/verification" element={<AdminVerificationPage />} />
               <Route path="/admin/security" element={<SecurityPage inShell />} />
             </Route>
           </Route>
